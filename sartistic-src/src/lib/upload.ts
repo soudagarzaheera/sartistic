@@ -110,6 +110,12 @@ export async function uploadImage(
         resolve();
       } else if (xhr.status === 403 || xhr.status === 401) {
         reject(new Error("Upload not allowed — only admins can upload images."));
+      } else if (/bucket not found/i.test(xhr.responseText ?? "")) {
+        reject(
+          new Error(
+            `The "${bucket}" storage bucket doesn't exist in Supabase yet. Apply the admin dashboard migration (20261114000000_admin_dashboard.sql), then try again.`,
+          ),
+        );
       } else if (xhr.status === 413) {
         reject(new Error(`${original.name} is too large.`));
       } else {

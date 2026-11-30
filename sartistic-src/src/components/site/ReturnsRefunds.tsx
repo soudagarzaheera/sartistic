@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { ImagePlus, Loader2, X } from "lucide-react";
+import { CheckCircle2, ImagePlus, Loader2, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
@@ -18,7 +18,7 @@ import { supabase } from "@/integrations/supabase/client";
 import type { Tables } from "@/integrations/supabase/types";
 import { useAuth } from "@/hooks/useAuth";
 import { formatPrice } from "@/lib/format";
-import { createRefundRequest, createReturnRequest } from "@/lib/returns.functions";
+import { createRefundRequest } from "@/lib/returns.functions";
 import {
   EVIDENCE_BUCKET,
   formatIstDateTime,
@@ -29,22 +29,51 @@ import {
   REFUND_STATUS_LABELS,
   refundProblem,
   requestWindow,
-  RETURN_REASONS,
-  RETURN_STATUS_LABELS,
-  windowProblem,
   type RefundStatus,
-  type ReturnStatus,
+  type RequestWindow,
 } from "@/lib/returns";
 import { ACCEPT_ATTR, extensionFor, optimizeImage, validateImage } from "@/lib/upload";
 import { cn } from "@/lib/utils";
 
+/**
+ * Customer refund requests on the order page.
+ *
+ * Returns are temporarily hidden from customers. The return backend (tables,
+ * server functions, admin page) is untouched; this component simply no longer
+ * offers or displays it. Refund requests use the existing createRefundRequest
+ * server function and the existing evidence bucket. Photos are required here
+ * in the UI; the server accepts the same payload as before.
+ */
+
 type Order = Tables<"orders"> & { order_items: Tables<"order_items">[] };
-type Kind = "return" | "refund";
+type Item = Tables<"order_items">;
+type RefundReason = (typeof REFUND_REASONS)[number];
 
 // Customers can read only these columns (internal admin remarks are excluded).
-const RETURN_COLUMNS = "id, order_item_id, quantity, reason, status, customer_message, created_at";
 const REFUND_COLUMNS =
   "id, order_item_id, quantity, reason, status, customer_message, requested_amount, approved_amount, refunded_at, created_at";
+
+// "Returned item" only makes sense alongside a return, which isn't offered for now.
+const CUSTOMER_REFUND_REASONS = REFUND_REASONS.filter((r) => r !== "Returned item");
+
+const POLICY_NOTE =
+  "Refund requests are subject to review. Please attach clear photographs of the product so our team can assess your request. Refunds will be processed after verification and approval.";
+
+/** Refund-only wording for the delivery window (the shared copy mentions returns). */
+function refundWindowMessage(w: RequestWindow): string | null {
+  switch (w.state) {
+    case "open":
+      return null;
+    case "expired":
+      return "Sorry, the 3-day refund request window has expired.";
+    case "not_delivered":
+      return "A refund can be requested once your order has been delivered.";
+    case "no_delivery_date":
+      return "We don't have a confirmed delivery date for this order yet, so a refund can't be requested online. Please contact us and we'll help.";
+    case "closed":
+      return "This order is closed, so a refund can't be requested.";
+  }
+}
 
 /** Re-renders every 30 s so the countdown and the cut-off stay current. */
 function useNow(intervalMs = 30_000) {
@@ -57,7 +86,7 @@ function useNow(intervalMs = 30_000) {
 }
 
 function tone(status: string) {
-  if (["approved", "returned", "refunded", "picked_up"].includes(status)) return "good";
+  if (["approved", "refunded"].includes(status)) return "good";
   if (status === "rejected") return "bad";
   return "neutral";
 }
@@ -80,53 +109,64 @@ function Pill({ status, label }: { status: string; label: string }) {
 
 export function ReturnsRefunds({ order }: { order: Order }) {
   const now = useNow();
-  const [form, setForm] = useState<{ kind: Kind; item: Tables<"order_items"> } | null>(null);
+  const [formOpen, setFormOpen] = useState(false);
 
-  const requests = useQuery({
-    queryKey: ["order-requests", order.id],
+  const refunds = useQuery({
+    queryKey: ["order-refund-requests", order.id],
     queryFn: async () => {
-      const [returns, refunds] = await Promise.all([
-        supabase.from("return_requests").select(RETURN_COLUMNS).eq("order_id", order.id),
-        supabase.from("refund_requests").select(REFUND_COLUMNS).eq("order_id", order.id),
-      ]);
-      if (returns.error) throw returns.error;
-      if (refunds.error) throw refunds.error;
-      return { returns: returns.data ?? [], refunds: refunds.data ?? [] };
+      const { data, error } = await supabase
+        .from("refund_requests")
+        .select(REFUND_COLUMNS)
+        .eq("order_id", order.id);
+      if (error) throw error;
+      return data ?? [];
     },
   });
 
   const win = requestWindow(order, now);
-  const returnIssue = windowProblem(win);
-  const refundIssue = refundProblem(order, win);
+  const windowIssue = refundWindowMessage(win);
+  const refundIssue = windowIssue ?? refundProblem(order, win);
   const open = win.state === "open";
-  const hasRequests = Boolean(requests.data?.returns.length || requests.data?.refunds.length);
+  const existing = refunds.data ?? [];
+  const requestable = order.order_items.filter(
+    (item) => !existing.some((r) => r.order_item_id === item.id),
+  );
+  const canRequest = !refundIssue && !refunds.isLoading && requestable.length > 0;
 
-  // Nothing to show before delivery unless requests already exist.
-  if (win.state === "not_delivered" && !hasRequests) {
+  // Nothing to show before delivery unless refund requests already exist.
+  if (win.state === "not_delivered" && existing.length === 0) {
     return (
       <div className="mt-10 border border-border px-5 py-6 sm:px-8">
-        <p className="eyebrow">Returns &amp; refunds</p>
-        <p className="mt-3 text-sm text-muted-foreground">{returnIssue}</p>
-        <PolicyLinks />
+        <p className="eyebrow">Refunds</p>
+        <p className="mt-3 text-sm text-muted-foreground">{refundIssue}</p>
+        <PolicyLink />
       </div>
     );
   }
 
   return (
     <div className="mt-10 border border-border px-5 py-8 sm:px-8">
-      <p className="eyebrow">Returns &amp; refunds</p>
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+        <p className="eyebrow">Refunds</p>
+        {canRequest && (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="rounded-none"
+            onClick={() => setFormOpen(true)}
+          >
+            Request Refund
+          </Button>
+        )}
+      </div>
 
-      <dl className="mt-6 grid gap-x-8 gap-y-5 text-sm sm:grid-cols-2 lg:grid-cols-4">
+      <dl className="mt-6 grid gap-x-8 gap-y-5 text-sm sm:grid-cols-3">
         <Fact
           label="Delivered"
           value={
             "deliveredAt" in win ? `${formatIstDateTime(win.deliveredAt)} IST` : "Not available"
           }
-        />
-        <Fact
-          label="Return eligibility"
-          value={returnIssue ? "Not eligible" : "Eligible"}
-          ok={!returnIssue}
         />
         <Fact
           label="Refund eligibility"
@@ -150,7 +190,7 @@ export function ReturnsRefunds({ order }: { order: Order }) {
         />
       </dl>
 
-      {returnIssue && (
+      {refundIssue && (
         <p
           role="status"
           className={cn(
@@ -158,68 +198,68 @@ export function ReturnsRefunds({ order }: { order: Order }) {
             win.state === "expired" ? "border-destructive" : "border-border text-muted-foreground",
           )}
         >
-          {returnIssue}
-        </p>
-      )}
-      {!returnIssue && refundIssue && (
-        <p className="mt-6 border-l-2 border-border pl-4 text-sm text-muted-foreground">
-          Refunds: {refundIssue}
+          {refundIssue}
         </p>
       )}
 
-      <ul className="mt-8 divide-y divide-border border-y border-border">
-        {order.order_items.map((item) => {
-          const ret = requests.data?.returns.find((r) => r.order_item_id === item.id);
-          const ref = requests.data?.refunds.find((r) => r.order_item_id === item.id);
-          return (
-            <li key={item.id} className="flex flex-col gap-3 py-4 sm:flex-row sm:items-start">
-              <div className="flex flex-1 items-center gap-3 text-sm">
-                {item.image_url && (
-                  <img src={item.image_url} alt="" className="size-12 bg-secondary object-cover" />
-                )}
-                <div>
-                  <p>{item.product_name}</p>
-                  <p className="text-muted-foreground">
-                    {item.variant_name ? `${item.variant_name} · ` : ""}Qty {item.quantity}
-                  </p>
+      {!refundIssue && (
+        <p className="mt-6 border-l-2 border-accent/60 pl-4 text-sm text-muted-foreground">
+          {POLICY_NOTE}
+        </p>
+      )}
+
+      {existing.length > 0 && (
+        <ul className="mt-8 divide-y divide-border border-y border-border">
+          {order.order_items.map((item) => {
+            const ref = existing.find((r) => r.order_item_id === item.id);
+            if (!ref) return null;
+            return (
+              <li key={item.id} className="flex flex-col gap-3 py-4 sm:flex-row sm:items-start">
+                <ItemLabel item={item} />
+                <div className="text-sm sm:w-72">
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="text-muted-foreground">Refund</span>
+                    <Pill
+                      status={ref.status}
+                      label={REFUND_STATUS_LABELS[ref.status as RefundStatus] ?? ref.status}
+                    />
+                  </div>
+                  {ref.status === "refunded" && ref.approved_amount && (
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      {formatPrice(ref.approved_amount)} refunded to your original payment method
+                    </p>
+                  )}
+                  {ref.customer_message && (
+                    <p className="mt-1 text-xs text-muted-foreground">“{ref.customer_message}”</p>
+                  )}
                 </div>
-              </div>
-              <div className="flex flex-col gap-3 text-sm sm:w-72">
-                <RequestRow
-                  kind="return"
-                  request={ret}
-                  label={ret && RETURN_STATUS_LABELS[ret.status as ReturnStatus]}
-                  canRequest={!returnIssue && !requests.isLoading}
-                  onRequest={() => setForm({ kind: "return", item })}
-                />
-                <RequestRow
-                  kind="refund"
-                  request={ref}
-                  label={ref && REFUND_STATUS_LABELS[ref.status as RefundStatus]}
-                  extra={
-                    ref?.status === "refunded" && ref.approved_amount
-                      ? `${formatPrice(ref.approved_amount)} refunded to your original payment method`
-                      : undefined
-                  }
-                  canRequest={!refundIssue && !requests.isLoading}
-                  onRequest={() => setForm({ kind: "refund", item })}
-                />
-              </div>
-            </li>
-          );
-        })}
-      </ul>
-
-      <PolicyLinks />
-
-      {form && (
-        <RequestDialog
-          kind={form.kind}
-          order={order}
-          item={form.item}
-          onClose={() => setForm(null)}
-        />
+              </li>
+            );
+          })}
+        </ul>
       )}
+
+      <PolicyLink />
+
+      {formOpen && (
+        <RefundDialog order={order} items={requestable} onClose={() => setFormOpen(false)} />
+      )}
+    </div>
+  );
+}
+
+function ItemLabel({ item }: { item: Item }) {
+  return (
+    <div className="flex flex-1 items-center gap-3 text-sm">
+      {item.image_url && (
+        <img src={item.image_url} alt="" className="size-12 bg-secondary object-cover" />
+      )}
+      <div>
+        <p>{item.product_name}</p>
+        <p className="text-muted-foreground">
+          {item.variant_name ? `${item.variant_name} · ` : ""}Qty {item.quantity}
+        </p>
+      </div>
     </div>
   );
 }
@@ -244,52 +284,10 @@ function Fact({
   );
 }
 
-function RequestRow({
-  kind,
-  request,
-  label,
-  extra,
-  canRequest,
-  onRequest,
-}: {
-  kind: Kind;
-  request: { status: string; customer_message: string | null } | undefined;
-  label: string | undefined;
-  extra?: string | undefined;
-  canRequest: boolean;
-  onRequest: () => void;
-}) {
-  const name = kind === "return" ? "Return" : "Refund";
-  if (request) {
-    return (
-      <div>
-        <div className="flex items-center justify-between gap-3">
-          <span className="text-muted-foreground">{name}</span>
-          <Pill status={request.status} label={label ?? request.status} />
-        </div>
-        {extra && <p className="mt-1 text-xs text-muted-foreground">{extra}</p>}
-        {request.customer_message && (
-          <p className="mt-1 text-xs text-muted-foreground">“{request.customer_message}”</p>
-        )}
-      </div>
-    );
-  }
-  if (!canRequest) return null;
-  return (
-    <Button type="button" variant="outline" size="sm" className="rounded-none" onClick={onRequest}>
-      Request {kind}
-    </Button>
-  );
-}
-
-function PolicyLinks() {
+function PolicyLink() {
   return (
     <p className="mt-6 text-xs text-muted-foreground">
       Read our{" "}
-      <Link to="/return-policy" className="underline underline-offset-4 hover:text-accent">
-        Return Policy
-      </Link>{" "}
-      and{" "}
       <Link to="/refund-policy" className="underline underline-offset-4 hover:text-accent">
         Refund Policy
       </Link>
@@ -300,29 +298,33 @@ function PolicyLinks() {
 
 type Photo = { path: string; preview: string };
 
-function RequestDialog({
-  kind,
+function RefundDialog({
   order,
-  item,
+  items,
   onClose,
 }: {
-  kind: Kind;
   order: Order;
-  item: Tables<"order_items">;
+  items: Item[];
   onClose: () => void;
 }) {
   const { user } = useAuth();
   const queryClient = useQueryClient();
-  const submitReturn = useServerFn(createReturnRequest);
   const submitRefund = useServerFn(createRefundRequest);
-  const reasons = kind === "return" ? RETURN_REASONS : REFUND_REASONS;
 
-  const [quantity, setQuantity] = useState(item.quantity);
-  const [reason, setReason] = useState<string>("");
+  const [itemId, setItemId] = useState(items.length === 1 ? items[0]!.id : "");
+  const item = items.find((i) => i.id === itemId);
+  const [quantity, setQuantity] = useState(1);
+  const [reason, setReason] = useState<RefundReason | "">("");
   const [details, setDetails] = useState("");
   const [photos, setPhotos] = useState<Photo[]>([]);
   const [uploading, setUploading] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [submitted, setSubmitted] = useState(false);
+
+  // Default to the full quantity whenever the chosen item changes.
+  useEffect(() => {
+    if (item) setQuantity(item.quantity);
+  }, [item]);
 
   // Free the local previews when the dialog closes.
   const previews = useRef<string[]>([]);
@@ -361,6 +363,10 @@ function RequestDialog({
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
+    if (!item) {
+      toast.error("Please choose the item you'd like a refund for.");
+      return;
+    }
     if (!reason) {
       toast.error("Please choose a reason.");
       return;
@@ -369,57 +375,95 @@ function RequestDialog({
       toast.error("Please tell us a little more.");
       return;
     }
+    if (photos.length === 0) {
+      toast.error("Please attach at least one photograph of the product.");
+      return;
+    }
     setBusy(true);
     try {
-      const payload = {
-        orderId: order.id,
-        orderItemId: item.id,
-        quantity,
-        details: details.trim(),
-        imagePaths: photos.map((p) => p.path),
-      };
       // The server re-validates everything, including the reason and the window.
-      if (kind === "return") {
-        await submitReturn({
-          data: { ...payload, reason: reason as (typeof RETURN_REASONS)[number] },
-        });
-      } else {
-        await submitRefund({
-          data: { ...payload, reason: reason as (typeof REFUND_REASONS)[number] },
-        });
-      }
-      toast.success(
-        kind === "return"
-          ? "Return requested. We'll review it and get back to you."
-          : "Refund requested. We'll review it and get back to you.",
-      );
-      void queryClient.invalidateQueries({ queryKey: ["order-requests", order.id] });
-      onClose();
+      await submitRefund({
+        data: {
+          orderId: order.id,
+          orderItemId: item.id,
+          quantity,
+          reason,
+          details: details.trim(),
+          imagePaths: photos.map((p) => p.path),
+        },
+      });
+      void queryClient.invalidateQueries({ queryKey: ["order-refund-requests", order.id] });
+      setSubmitted(true);
     } catch (error) {
       toast.error(
         error instanceof Error ? error.message : "Something went wrong. Please try again.",
       );
-      void queryClient.invalidateQueries({ queryKey: ["order-requests", order.id] });
+      void queryClient.invalidateQueries({ queryKey: ["order-refund-requests", order.id] });
     } finally {
       setBusy(false);
     }
   }
 
-  const estimate = itemRefundAmount(item, order, quantity);
+  if (submitted) {
+    return (
+      <Dialog open onOpenChange={(o) => !o && onClose()}>
+        <DialogContent className="rounded-none sm:max-w-lg">
+          <DialogHeader className="items-center text-center">
+            <CheckCircle2 className="size-10 text-[#5E7D61]" aria-hidden />
+            <DialogTitle className="font-display text-2xl font-normal">
+              Refund request submitted
+            </DialogTitle>
+            <DialogDescription>
+              Thank you. We've received your refund request for {item?.product_name} (order{" "}
+              {order.order_number}). Our team will review your photographs and update the status on
+              this page. Refunds are processed only after verification and approval.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="sm:justify-center">
+            <Button type="button" className="rounded-none" onClick={onClose}>
+              Done
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    );
+  }
+
+  const estimate = item ? itemRefundAmount(item, order, quantity) : null;
+  const missingPhotos = photos.length === 0;
 
   return (
     <Dialog open onOpenChange={(o) => !o && !busy && onClose()}>
       <DialogContent className="max-h-[90vh] overflow-y-auto rounded-none sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle className="font-display text-2xl font-normal">Request a {kind}</DialogTitle>
-          <DialogDescription>
-            {item.product_name}
-            {item.variant_name ? ` · ${item.variant_name}` : ""} — order {order.order_number}
-          </DialogDescription>
+          <DialogTitle className="font-display text-2xl font-normal">Request a refund</DialogTitle>
+          <DialogDescription>Order {order.order_number}</DialogDescription>
         </DialogHeader>
 
         <form onSubmit={submit} className="space-y-5 text-sm">
-          {item.quantity > 1 && (
+          <p className="border-l-2 border-accent/60 pl-3 text-xs text-muted-foreground">
+            {POLICY_NOTE}
+          </p>
+
+          <label className="block">
+            <span className="text-muted-foreground">Item</span>
+            <select
+              required
+              value={itemId}
+              onChange={(e) => setItemId(e.target.value)}
+              className="mt-1 h-10 w-full border border-input bg-background px-3"
+            >
+              {items.length > 1 && <option value="">Choose an item</option>}
+              {items.map((i) => (
+                <option key={i.id} value={i.id}>
+                  {i.product_name}
+                  {i.variant_name ? ` · ${i.variant_name}` : ""} (Qty {i.quantity})
+                </option>
+              ))}
+            </select>
+          </label>
+
+          {item && item.quantity > 1 && (
             <label className="block">
               <span className="text-muted-foreground">Quantity</span>
               <select
@@ -437,15 +481,15 @@ function RequestDialog({
           )}
 
           <label className="block">
-            <span className="text-muted-foreground">Reason</span>
+            <span className="text-muted-foreground">Reason for refund</span>
             <select
               required
               value={reason}
-              onChange={(e) => setReason(e.target.value)}
+              onChange={(e) => setReason(e.target.value as RefundReason | "")}
               className="mt-1 h-10 w-full border border-input bg-background px-3"
             >
               <option value="">Choose a reason</option>
-              {reasons.map((r) => (
+              {CUSTOMER_REFUND_REASONS.map((r) => (
                 <option key={r} value={r}>
                   {r}
                 </option>
@@ -462,22 +506,27 @@ function RequestDialog({
               onChange={(e) => setDetails(e.target.value)}
               maxLength={1000}
               rows={4}
-              placeholder="Tell us what happened"
+              placeholder="Tell us what's wrong with the product"
               className="mt-1 rounded-none"
             />
           </label>
 
           <div>
             <p className="text-muted-foreground">
-              Photos (optional, up to {MAX_EVIDENCE_IMAGES}) — they help us resolve this faster
+              Photographs of the product <span className="text-destructive">*</span>{" "}
+              <span className="text-xs">(required, up to {MAX_EVIDENCE_IMAGES})</span>
             </p>
             <div className="mt-2 flex flex-wrap gap-2">
-              {photos.map((p) => (
+              {photos.map((p, i) => (
                 <div key={p.path} className="relative">
-                  <img src={p.preview} alt="" className="size-20 object-cover" />
+                  <img
+                    src={p.preview}
+                    alt={`Your photo ${i + 1}`}
+                    className="size-20 border border-border object-cover"
+                  />
                   <button
                     type="button"
-                    aria-label="Remove photo"
+                    aria-label={`Remove photo ${i + 1}`}
                     onClick={() => setPhotos((prev) => prev.filter((x) => x.path !== p.path))}
                     className="absolute -top-2 -right-2 grid size-6 place-items-center rounded-full bg-foreground text-background"
                   >
@@ -507,21 +556,23 @@ function RequestDialog({
                 </label>
               )}
             </div>
+            {missingPhotos && (
+              <p className="mt-2 text-xs text-muted-foreground">
+                Attach at least one clear photo of the product you received, showing the issue.
+              </p>
+            )}
           </div>
 
-          {kind === "refund" && (
+          {estimate !== null && (
             <p className="text-xs text-muted-foreground">
               Estimated refund: {formatPrice(estimate)}. The final amount is confirmed after review
-              and is returned to your original payment method
+              and is paid to your original payment method
               {order.payment_method === "cod"
                 ? " (for Cash on Delivery, we'll contact you to arrange a bank or UPI transfer)"
                 : ""}
               .
             </p>
           )}
-          <p className="text-xs text-muted-foreground">
-            Requests are reviewed by our team — submitting one doesn't approve it automatically.
-          </p>
 
           <DialogFooter>
             <Button
@@ -533,8 +584,12 @@ function RequestDialog({
             >
               Cancel
             </Button>
-            <Button type="submit" className="rounded-none" disabled={busy || uploading}>
-              {busy ? "Submitting…" : `Submit ${kind} request`}
+            <Button
+              type="submit"
+              className="rounded-none"
+              disabled={busy || uploading || missingPhotos || !item || !reason}
+            >
+              {busy ? "Submitting…" : "Submit refund request"}
             </Button>
           </DialogFooter>
         </form>

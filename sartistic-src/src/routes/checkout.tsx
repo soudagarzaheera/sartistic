@@ -344,11 +344,8 @@ function Checkout() {
             </p>
           )}
           <p className="mt-3 text-xs text-muted-foreground">
-            Returns and refunds can be requested within 3 days of delivery. See our{" "}
-            <Link to="/return-policy" target="_blank" className="underline underline-offset-4">
-              Return Policy
-            </Link>{" "}
-            and{" "}
+            Refunds can be requested within 3 days of delivery, with photographs of the product. See
+            our{" "}
             <Link to="/refund-policy" target="_blank" className="underline underline-offset-4">
               Refund Policy
             </Link>

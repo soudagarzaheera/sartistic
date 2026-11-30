@@ -14,6 +14,7 @@ import { IMAGE_BUCKETS } from "@/lib/upload";
 import { invalidateStorefront } from "@/lib/admin-cache";
 import { cn } from "@/lib/utils";
 import {
+  AdminImage,
   ImageUploader,
   PageHeader,
   Panel,
@@ -65,7 +66,6 @@ type Row = {
   created_at: string;
   product_images: Img[];
   product_variants: Variant[];
-  collection_products: { collection_id: string }[];
 };
 
 const TEXT_FIELDS = [
@@ -89,7 +89,6 @@ function AdminProducts() {
   const [editing, setEditing] = useState<Row | "new" | null>(null);
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("");
-  const [collection, setCollection] = useState("");
   const [status, setStatus] = useState("");
 
   const products = useQuery({
@@ -98,7 +97,7 @@ function AdminProducts() {
       const { data, error } = await supabase
         .from("products")
         .select(
-          "*, product_images(id, image_url, alt_text, is_primary, sort_order), product_variants(*), collection_products(collection_id)",
+          "*, product_images(id, image_url, alt_text, is_primary, sort_order), product_variants(*)",
         )
         .order("created_at", { ascending: false });
       if (error) throw error;
@@ -116,36 +115,16 @@ function AdminProducts() {
       return data ?? [];
     },
   });
-  const collections = useQuery({
-    queryKey: ["admin", "collections"],
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from("collections")
-        .select("id, name, is_active")
-        .order("sort_order");
-      if (error) throw error;
-      return data ?? [];
-    },
-  });
-
   const refresh = () => {
     void queryClient.invalidateQueries({ queryKey: ["admin"] });
     invalidateStorefront(queryClient);
   };
 
-  async function patch(p: Row, values: Partial<Pick<Row, "is_active" | "is_featured">>) {
+  async function patch(p: Row, values: Pick<Row, "is_active">) {
     const { error } = await supabase.from("products").update(values).eq("id", p.id);
     if (error) toast.error(dbErrorMessage(error, "Couldn't update product"));
     else {
-      toast.success(
-        "is_active" in values
-          ? values.is_active
-            ? `${p.name} is now visible`
-            : `${p.name} is now hidden`
-          : values.is_featured
-            ? `${p.name} featured`
-            : `${p.name} unfeatured`,
-      );
+      toast.success(values.is_active ? `${p.name} is now visible` : `${p.name} is now hidden`);
       refresh();
     }
   }
@@ -173,22 +152,18 @@ function AdminProducts() {
       if (q && !`${p.name} ${p.sku ?? ""} ${p.slug}`.toLowerCase().includes(q)) return false;
       if (category && (category === "none" ? p.category_id : p.category_id !== category))
         return false;
-      if (collection && !p.collection_products.some((c) => c.collection_id === collection))
-        return false;
       if (status === "active" && !p.is_active) return false;
       if (status === "hidden" && p.is_active) return false;
-      if (status === "featured" && !p.is_featured) return false;
       if (status === "low" && p.stock_quantity > p.low_stock_threshold) return false;
       return true;
     });
-  }, [products.data, search, category, collection, status]);
+  }, [products.data, search, category, status]);
 
   if (editing) {
     return (
       <ProductForm
         product={editing === "new" ? null : editing}
         categories={categories.data ?? []}
-        collections={collections.data ?? []}
         onClose={() => setEditing(null)}
         onSaved={() => {
           setEditing(null);
@@ -214,11 +189,11 @@ function AdminProducts() {
         }
       />
 
-      <div className="mt-6 grid gap-2 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr_1fr]">
+      <div className="mt-6 grid gap-2 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr]">
         <div className="relative">
           <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input
-            placeholder="Search name, SKU or slug"
+            placeholder="Search a product name"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             className="rounded-none pl-9"
@@ -237,23 +212,10 @@ function AdminProducts() {
             </option>
           ))}
         </select>
-        <select
-          value={collection}
-          onChange={(e) => setCollection(e.target.value)}
-          className={selectClass}
-        >
-          <option value="">All collections</option>
-          {collections.data?.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.name}
-            </option>
-          ))}
-        </select>
         <select value={status} onChange={(e) => setStatus(e.target.value)} className={selectClass}>
           <option value="">Any status</option>
           <option value="active">Visible</option>
           <option value="hidden">Hidden</option>
-          <option value="featured">Featured</option>
           <option value="low">Low stock</option>
         </select>
       </div>
@@ -267,7 +229,6 @@ function AdminProducts() {
               <th className="p-3 font-normal">Price</th>
               <th className="p-3 font-normal">Stock</th>
               <th className="p-3 font-normal">Visible</th>
-              <th className="p-3 font-normal">Featured</th>
               <th className="p-3" />
             </tr>
           </thead>
@@ -287,11 +248,7 @@ function AdminProducts() {
                       onClick={() => setEditing(p)}
                       className="flex items-center gap-3 text-left"
                     >
-                      {img ? (
-                        <img src={img.image_url} alt="" className="size-12 shrink-0 object-cover" />
-                      ) : (
-                        <span className="size-12 shrink-0 bg-secondary" />
-                      )}
+                      <AdminImage src={img?.image_url} className="size-12" />
                       <span>
                         <span className="block font-medium hover:underline">{p.name}</span>
                         <span className="block text-xs text-muted-foreground">
@@ -323,13 +280,6 @@ function AdminProducts() {
                       checked={p.is_active}
                       onCheckedChange={(v) => void patch(p, { is_active: v })}
                       aria-label="Visible in store"
-                    />
-                  </td>
-                  <td className="p-3">
-                    <Switch
-                      checked={p.is_featured}
-                      onCheckedChange={(v) => void patch(p, { is_featured: v })}
-                      aria-label="Featured"
                     />
                   </td>
                   <td className="space-x-3 p-3 text-right whitespace-nowrap">
@@ -368,13 +318,11 @@ function AdminProducts() {
 function ProductForm({
   product,
   categories,
-  collections,
   onClose,
   onSaved,
 }: {
   product: Row | null;
   categories: { id: string; name: string }[];
-  collections: { id: string; name: string; is_active: boolean }[];
   onClose: () => void;
   onSaved: () => void;
 }) {
@@ -386,13 +334,9 @@ function ProductForm({
   const [compare, setCompare] = useState(
     product?.compare_at_price ? String(product.compare_at_price) : "",
   );
-  const [featured, setFeatured] = useState(product?.is_featured ?? false);
   const [active, setActive] = useState(product?.is_active ?? true);
   const [images, setImages] = useState<Img[]>(sortImages(product?.product_images ?? []));
   const [variants, setVariants] = useState<Variant[]>(product?.product_variants ?? []);
-  const [memberOf, setMemberOf] = useState<string[]>(
-    product?.collection_products.map((c) => c.collection_id) ?? [],
-  );
 
   const off = discountPercent(Number(price), Number(compare));
 
@@ -439,7 +383,6 @@ function ProductForm({
       low_stock_threshold: Math.max(0, Math.floor(Number(f.get("low_stock_threshold")) || 0)),
       category_id: String(f.get("category_id") || "") || null,
       short_description: String(f.get("short_description") ?? "").trim() || null,
-      is_featured: featured,
       is_active: active,
       ...Object.fromEntries(
         TEXT_FIELDS.map(([key]) => [key, String(f.get(key) ?? "").trim() || null]),
@@ -490,26 +433,6 @@ function ProductForm({
           ? await supabase.from("product_variants").insert(row)
           : await supabase.from("product_variants").update(row).eq("id", v.id);
         if (r.error) throw new Error(dbErrorMessage(r.error, `Couldn't save variant “${v.name}”.`));
-      }
-
-      // Collections membership.
-      const before = product?.collection_products.map((c) => c.collection_id) ?? [];
-      const toRemove = before.filter((c) => !memberOf.includes(c));
-      const toAdd = memberOf.filter((c) => !before.includes(c));
-      if (toRemove.length) {
-        await supabase
-          .from("collection_products")
-          .delete()
-          .eq("product_id", id)
-          .in("collection_id", toRemove);
-      }
-      if (toAdd.length) {
-        const r = await supabase
-          .from("collection_products")
-          .insert(
-            toAdd.map((collection_id) => ({ collection_id, product_id: id, sort_order: 999 })),
-          );
-        if (r.error) throw new Error("Product saved, but collections couldn't be updated.");
       }
 
       toast.success(
@@ -603,7 +526,7 @@ function ProductForm({
                     i === 0 ? "border-accent" : "border-border",
                   )}
                 >
-                  <img src={img.image_url} alt="" className="size-28 object-cover" />
+                  <AdminImage src={img.image_url} className="size-28" />
                   {i === 0 && (
                     <span className="absolute top-1 left-1 bg-accent px-1.5 text-[0.6rem] tracking-[0.12em] text-accent-foreground uppercase">
                       Main
@@ -784,9 +707,6 @@ function ProductForm({
               <label className="flex items-center justify-between gap-3 text-sm">
                 Visible in store <Switch checked={active} onCheckedChange={setActive} />
               </label>
-              <label className="flex items-center justify-between gap-3 text-sm">
-                Featured on homepage <Switch checked={featured} onCheckedChange={setFeatured} />
-              </label>
             </div>
           </Panel>
 
@@ -857,32 +777,6 @@ function ProductForm({
                     </option>
                   ))}
                 </select>
-              </div>
-              <div className="space-y-2">
-                <Label>Collections</Label>
-                {collections.length === 0 && (
-                  <p className="text-xs text-muted-foreground">No collections yet.</p>
-                )}
-                <div className="space-y-1.5">
-                  {collections.map((c) => (
-                    <label key={c.id} className="flex items-center gap-2 text-sm">
-                      <input
-                        type="checkbox"
-                        className="size-4 accent-[var(--accent)]"
-                        checked={memberOf.includes(c.id)}
-                        onChange={(e) =>
-                          setMemberOf((prev) =>
-                            e.target.checked ? [...prev, c.id] : prev.filter((x) => x !== c.id),
-                          )
-                        }
-                      />
-                      {c.name}
-                      {!c.is_active && (
-                        <span className="text-xs text-muted-foreground">(inactive)</span>
-                      )}
-                    </label>
-                  ))}
-                </div>
               </div>
             </div>
           </Panel>

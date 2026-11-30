@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 
-/** Shared layout for the Return and Refund policy pages. */
+/** Shared layout for the customer policy pages. */
 export function PolicyPage({
   eyebrow,
   title,
@@ -15,7 +15,7 @@ export function PolicyPage({
   intro: ReactNode;
   updated: string;
   sections: { id: string; title: string; body: ReactNode }[];
-  related: { to: "/return-policy" | "/refund-policy"; label: string };
+  related?: { to: "/return-policy" | "/refund-policy"; label: string };
 }) {
   return (
     <div className="mx-auto max-w-[1400px] px-5 py-16 md:py-20 lg:px-10">
@@ -54,11 +54,16 @@ export function PolicyPage({
           ))}
 
           <div className="border-t border-border pt-8 text-sm text-muted-foreground">
-            See also our{" "}
-            <Link to={related.to} className="underline underline-offset-4 hover:text-accent">
-              {related.label}
-            </Link>
-            . Questions?{" "}
+            {related && (
+              <>
+                See also our{" "}
+                <Link to={related.to} className="underline underline-offset-4 hover:text-accent">
+                  {related.label}
+                </Link>
+                .{" "}
+              </>
+            )}
+            Questions?{" "}
             <Link to="/contact" className="underline underline-offset-4 hover:text-accent">
               Contact us
             </Link>{" "}

@@ -327,7 +327,8 @@ function ProductPage() {
             <Detail title="How to use" value={product.how_to_use} />
             <Detail title="Storage" value={product.storage_instructions} />
             <Detail title="Shipping" value={product.shipping_information} />
-            <Detail title="Returns" value={product.return_information} />
+            {/* "Returns" (product.return_information) is hidden while returns are paused;
+                the field is kept in the database and admin editor. */}
           </Accordion>
         </div>
       </div>

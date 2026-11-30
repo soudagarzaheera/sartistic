@@ -71,8 +71,8 @@ const FAQS = [
     a: "Orders are dispatched within 2–3 business days. Delivery timelines vary by location and are shown on each product page.",
   },
   {
-    q: "Can I return a product?",
-    a: "Unopened items may be returned within 7 days of delivery. Return details are listed on every product page.",
+    q: "What if there's a problem with my order?",
+    a: "If an item arrives damaged, incorrect or with a quality issue, you can request a refund from My Orders within 3 days of delivery. Please attach clear photographs of the product — every request is reviewed by our team before a refund is processed.",
   },
   {
     q: "Do you supply artists and studios?",

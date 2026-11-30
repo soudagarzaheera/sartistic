@@ -28,7 +28,7 @@ export const Route = createFileRoute("/shop")({
   component: Shop,
 });
 
-type Sort = "featured" | "newest" | "price-asc" | "price-desc" | "rating";
+type Sort = "newest" | "price-asc" | "price-desc" | "rating";
 
 const PAGE_SIZE = 12;
 
@@ -40,9 +40,8 @@ function Shop() {
   const [category, setCategory] = useState<string | null>(null);
   const [maxPrice, setMaxPrice] = useState<number | null>(null);
   const [inStockOnly, setInStockOnly] = useState(false);
-  const [featuredOnly, setFeaturedOnly] = useState(false);
   const [minRating, setMinRating] = useState(0);
-  const [sort, setSort] = useState<Sort>("featured");
+  const [sort, setSort] = useState<Sort>("newest");
   const [page, setPage] = useState(1);
   const [filtersOpen, setFiltersOpen] = useState(false);
 
@@ -51,7 +50,6 @@ function Shop() {
     if (category) list = list.filter((p) => p.categories?.slug === category);
     if (maxPrice) list = list.filter((p) => Number(p.price) <= maxPrice);
     if (inStockOnly) list = list.filter((p) => p.stock_quantity > 0);
-    if (featuredOnly) list = list.filter((p) => p.is_featured);
     if (minRating) {
       list = list.filter((p) => (ratings.data?.[p.id]?.average ?? 0) >= minRating);
     }
@@ -62,19 +60,16 @@ function Shop() {
       case "price-desc":
         list.sort((a, b) => Number(b.price) - Number(a.price));
         break;
-      case "newest":
-        list.sort((a, b) => b.created_at.localeCompare(a.created_at));
-        break;
       case "rating":
         list.sort(
           (a, b) => (ratings.data?.[b.id]?.average ?? 0) - (ratings.data?.[a.id]?.average ?? 0),
         );
         break;
       default:
-        list.sort((a, b) => Number(b.is_featured) - Number(a.is_featured));
+        list.sort((a, b) => b.created_at.localeCompare(a.created_at));
     }
     return list;
-  }, [products.data, category, maxPrice, inStockOnly, featuredOnly, minRating, sort, ratings.data]);
+  }, [products.data, category, maxPrice, inStockOnly, minRating, sort, ratings.data]);
 
   const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const current = Math.min(page, pageCount);
@@ -109,7 +104,6 @@ function Shop() {
           }}
           className="border border-border bg-background px-3 py-2 text-xs tracking-[0.12em] uppercase"
         >
-          <option value="featured">Featured</option>
           <option value="newest">Newest</option>
           <option value="price-asc">Price: Low to High</option>
           <option value="price-desc">Price: High to Low</option>
@@ -155,9 +149,6 @@ function Shop() {
           <FilterGroup title="Availability">
             <FilterButton active={inStockOnly} onClick={() => setInStockOnly((v) => !v)}>
               In stock only
-            </FilterButton>
-            <FilterButton active={featuredOnly} onClick={() => setFeaturedOnly((v) => !v)}>
-              Featured only
             </FilterButton>
           </FilterGroup>
 

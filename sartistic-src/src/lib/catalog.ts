@@ -76,6 +76,11 @@ export const categoriesQuery = queryOptions({
   },
 });
 
+/**
+ * Products for the homepage "Shop SARTISTIC" section: every active (visible)
+ * product, oldest first, up to 8. The separate "featured" flag is no longer
+ * used anywhere — the Active switch alone decides what customers see.
+ */
 export const featuredProductsQuery = queryOptions({
   queryKey: ["products", "featured"],
   queryFn: async (): Promise<Product[]> => {
@@ -83,7 +88,6 @@ export const featuredProductsQuery = queryOptions({
       .from("products")
       .select(PRODUCT_SELECT)
       .eq("is_active", true)
-      .eq("is_featured", true)
       .order("created_at")
       .limit(8);
     if (error) throw error;
@@ -190,10 +194,20 @@ export type Collection = {
   sort_order: number;
 };
 
+/**
+ * Collections are switched off: categories are the single way products are
+ * grouped, and are managed from Admin → Categories. With this set to false the
+ * storefront's /collections pages and the homepage "Shop by Collection"
+ * section use their built-in category fallback. The collections tables stay
+ * in the database untouched; set this to true to bring them back.
+ */
+const USE_COLLECTIONS_TABLE = false;
+
 /** Active collections in display order. */
 export const collectionsQuery = queryOptions({
   queryKey: ["collections"],
   queryFn: async (): Promise<Collection[]> => {
+    if (!USE_COLLECTIONS_TABLE) return [];
     const { data, error } = await supabase
       .from("collections")
       .select("id, name, slug, description, image_url, is_active, is_featured, sort_order")
@@ -211,6 +225,7 @@ export function collectionQuery(slug: string) {
   return queryOptions({
     queryKey: ["collection", slug],
     queryFn: async (): Promise<(Collection & { products: Product[] }) | null> => {
+      if (!USE_COLLECTIONS_TABLE) return null;
       const { data, error } = await supabase
         .from("collections")
         .select(

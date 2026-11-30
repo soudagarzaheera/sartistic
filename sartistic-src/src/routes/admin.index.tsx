@@ -123,7 +123,7 @@ const pickupLocationsTest = useMutation({
       <h1 className="text-4xl">Dashboard</h1>
 
 
-<div className="mt-4 border border-border bg-background p-5">
+{/* <div className="mt-4 border border-border bg-background p-5">
   <div className="flex flex-wrap items-center justify-between gap-4">
     <div>
       <h2 className="text-xl">Pickup Locations</h2>
@@ -179,10 +179,10 @@ const pickupLocationsTest = useMutation({
       ✕ {pickupLocationsTest.error.message}
     </p>
   )}
-</div>
+</div> */}
 
 
-<div className="mt-6 border border-border bg-background p-5">
+{/* <div className="mt-6 border border-border bg-background p-5">
   <div className="flex flex-wrap items-center justify-between gap-4">
     <div>
       <h2 className="text-xl">Shiprocket Connection</h2>
@@ -214,7 +214,7 @@ const pickupLocationsTest = useMutation({
       ✕ {shiprocketTest.error.message}
     </p>
   )}
-</div>
+</div> */}
 
       <div className="mt-8 grid grid-cols-2 gap-4 lg:grid-cols-4">
         {kpis.map((k) => (

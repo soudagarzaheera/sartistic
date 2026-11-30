@@ -1,6 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { PolicyPage } from "@/components/site/PolicyPage";
-import { WINDOW_EXPIRED_MESSAGE } from "@/lib/returns";
 
 export const Route = createFileRoute("/refund-policy")({
   head: () => ({
@@ -26,11 +25,10 @@ function RefundPolicy() {
       intro={
         <p>
           If there's a problem with your order, you can request a refund within{" "}
-          <strong className="text-foreground">3 days of delivery</strong>. Approved refunds are
-          returned to your original payment method wherever possible.
+          <strong className="text-foreground">3 days of delivery</strong>. Approved refunds are paid
+          to your original payment method wherever possible.
         </p>
       }
-      related={{ to: "/return-policy", label: "Return Policy" }}
       sections={[
         {
           id: "window",
@@ -45,7 +43,7 @@ function RefundPolicy() {
               </p>
               <p>
                 After that, refund requests can no longer be made online and your order page will
-                show: “{WINDOW_EXPIRED_MESSAGE}”
+                show: “Sorry, the 3-day refund request window has expired.”
               </p>
             </>
           ),
@@ -60,8 +58,8 @@ function RefundPolicy() {
                 orders once the courier has collected payment.
               </li>
               <li>
-                Items that arrived damaged or leaking, were incorrect or missing, are past their
-                expiry date, or that you've returned to us.
+                Items that arrived damaged or leaking, were incorrect or missing, or are past their
+                expiry date or have a quality problem.
               </li>
               <li>Each item in an order can have one refund request.</li>
             </ul>
@@ -79,8 +77,12 @@ function RefundPolicy() {
                 </Link>
                 , then choose the order.
               </li>
-              <li>Under “Returns &amp; refunds”, select “Request refund” next to the item.</li>
-              <li>Choose a reason, add any details, and attach photos if you can.</li>
+              <li>Under “Refunds”, select “Request Refund” and choose the item.</li>
+              <li>Choose a reason and add any details.</li>
+              <li>
+                Attach at least one clear photograph of the product you received, showing the issue.
+                Photos are required — a request can't be submitted without them.
+              </li>
               <li>Submit, and follow the status on your order page.</li>
             </ol>
           ),
@@ -91,16 +93,17 @@ function RefundPolicy() {
           body: (
             <>
               <p>
-                Refunds are only issued after our team has reviewed and verified your request —
-                submitting a request doesn't refund it automatically. You'll see these stages:
+                Refund requests are subject to review. Please attach clear photographs of the
+                product so our team can assess your request. Refunds will be processed after
+                verification and approval — submitting a request doesn't refund it automatically.
+                You'll see these stages:
               </p>
               <ul>
                 <li>
                   <strong>Refund Requested</strong> — we've received your request.
                 </li>
                 <li>
-                  <strong>Under Review</strong> — we're checking the details (and, where relevant,
-                  the returned item).
+                  <strong>Under Review</strong> — we're checking the details and your photographs.
                 </li>
                 <li>
                   <strong>Approved</strong> — your refund amount is confirmed.
@@ -144,7 +147,7 @@ function RefundPolicy() {
                 usually take 5–7 working days to show the refund.
               </li>
               <li>
-                <strong>Cash on Delivery</strong> payments can't be returned in cash. We'll contact
+                <strong>Cash on Delivery</strong> payments can't be refunded in cash. We'll contact
                 you to arrange a bank transfer or UPI refund.
               </li>
             </ul>

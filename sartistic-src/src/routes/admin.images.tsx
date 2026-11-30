@@ -16,7 +16,6 @@ export const Route = createFileRoute("/admin/images")({
 const TABS: { bucket: ImageBucket; label: string }[] = [
   { bucket: IMAGE_BUCKETS.products, label: "Product images" },
   { bucket: IMAGE_BUCKETS.homepage, label: "Homepage banners" },
-  { bucket: IMAGE_BUCKETS.collections, label: "Collection images" },
   { bucket: IMAGE_BUCKETS.gallery, label: "Design gallery" },
 ];
 
@@ -235,7 +234,7 @@ function AdminImages() {
           />
           <p className="mt-4 text-xs text-muted-foreground">
             Large photos are resized to 2400px and converted to WebP automatically. To put an image
-            on a product, collection or the homepage, upload it from that editor — or copy its link
+            on a product, category or the homepage, upload it from that editor — or copy its link
             from here.
           </p>
         </div>

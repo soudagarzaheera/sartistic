@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { ArrowDown, ArrowUp, ExternalLink } from "lucide-react";
@@ -48,7 +48,7 @@ const FIELDS: Record<string, Field[]> = {
     {
       name: "primary_link",
       label: "Main button link",
-      hint: "e.g. /shop or /collections/bridal-collection",
+      hint: "e.g. /shop or /collections/<category-slug>",
     },
     {
       name: "secondary_label",
@@ -105,6 +105,11 @@ type Section = {
   updated_at: string;
 };
 
+const DISPLAY_LABELS: Record<string, string> = {
+  featured_products: "Products",
+  collections: "Categories",
+};
+
 function AdminHomepage() {
   const queryClient = useQueryClient();
   const [selected, setSelected] = useState<string>("hero");
@@ -117,7 +122,11 @@ function AdminHomepage() {
         .select("*")
         .order("sort_order");
       if (error) throw error;
-      return (data ?? []) as Section[];
+      // Display names only (the stored labels are left as they are): "featured"
+      // and "collections" are no longer separate concepts in the admin.
+      return ((data ?? []) as Section[]).map((s) =>
+        s.key in DISPLAY_LABELS ? { ...s, label: DISPLAY_LABELS[s.key]! } : s,
+      );
     },
   });
 
@@ -235,8 +244,8 @@ function AdminHomepage() {
               section={current}
               onSaved={refresh}
             />
-            {current.key === "featured_products" && <FeaturedProducts onChange={refresh} />}
-            {current.key === "collections" && <FeaturedCollections onChange={refresh} />}
+            {current.key === "featured_products" && <ProductsNote />}
+            {current.key === "collections" && <CategoriesNote />}
           </div>
         )}
       </div>
@@ -356,107 +365,31 @@ function SectionEditor({ section, onSaved }: { section: Section; onSaved: () => 
   );
 }
 
-function FeaturedProducts({ onChange }: { onChange: () => void }) {
-  const queryClient = useQueryClient();
-  const products = useQuery({
-    queryKey: ["admin", "products", "featured-picker"],
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from("products")
-        .select(
-          "id, name, is_featured, is_active, product_images(image_url, is_primary, sort_order)",
-        )
-        .order("name");
-      if (error) throw error;
-      return data ?? [];
-    },
-  });
-
-  async function toggle(id: string, is_featured: boolean) {
-    const { error } = await supabase.from("products").update({ is_featured }).eq("id", id);
-    if (error) return void toast.error("Couldn't update product");
-    void queryClient.invalidateQueries({ queryKey: ["admin", "products"] });
-    onChange();
-  }
-
+function ProductsNote() {
   return (
-    <Panel title="Featured products (up to 8 shown)">
-      <ul className="grid gap-2 sm:grid-cols-2">
-        {products.data?.map((p) => {
-          const img = [...p.product_images].sort(
-            (a, b) => Number(b.is_primary) - Number(a.is_primary) || a.sort_order - b.sort_order,
-          )[0];
-          return (
-            <li key={p.id} className="flex items-center gap-3 border border-border p-2 text-sm">
-              {img ? (
-                <img src={img.image_url} alt="" className="size-10 object-cover" />
-              ) : (
-                <span className="size-10 bg-secondary" />
-              )}
-              <span className="flex-1">
-                {p.name}{" "}
-                {!p.is_active && <span className="text-xs text-muted-foreground">(hidden)</span>}
-              </span>
-              <Switch
-                checked={p.is_featured}
-                onCheckedChange={(v) => void toggle(p.id, v)}
-                aria-label={`Feature ${p.name}`}
-              />
-            </li>
-          );
-        })}
-      </ul>
+    <Panel title="Products shown here">
+      <p className="text-sm text-muted-foreground">
+        This section shows your visible products (up to 8). Turn a product's{" "}
+        <strong className="font-medium text-foreground">Visible</strong> switch on or off on the{" "}
+        <Link to="/admin/products" className="underline underline-offset-4 hover:text-accent">
+          Products
+        </Link>{" "}
+        page to add or remove it.
+      </p>
     </Panel>
   );
 }
 
-function FeaturedCollections({ onChange }: { onChange: () => void }) {
-  const queryClient = useQueryClient();
-  const collections = useQuery({
-    queryKey: ["admin", "collections", "featured-picker"],
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from("collections")
-        .select("id, name, is_featured, is_active, image_url")
-        .order("sort_order");
-      if (error) throw error;
-      return data ?? [];
-    },
-  });
-
-  async function toggle(id: string, is_featured: boolean) {
-    const { error } = await supabase.from("collections").update({ is_featured }).eq("id", id);
-    if (error) return void toast.error("Couldn't update collection");
-    void queryClient.invalidateQueries({ queryKey: ["admin", "collections"] });
-    onChange();
-  }
-
+function CategoriesNote() {
   return (
-    <Panel title="Featured collections">
-      <p className="mb-3 text-xs text-muted-foreground">Order follows the Collections page.</p>
-      <ul className="grid gap-2 sm:grid-cols-2">
-        {collections.data?.map((c) => (
-          <li key={c.id} className="flex items-center gap-3 border border-border p-2 text-sm">
-            {c.image_url ? (
-              <img src={c.image_url} alt="" className="size-10 object-cover" />
-            ) : (
-              <span className="size-10 bg-secondary" />
-            )}
-            <span className="flex-1">
-              {c.name}{" "}
-              {!c.is_active && <span className="text-xs text-muted-foreground">(inactive)</span>}
-            </span>
-            <Switch
-              checked={c.is_featured}
-              onCheckedChange={(v) => void toggle(c.id, v)}
-              aria-label={`Feature ${c.name}`}
-            />
-          </li>
-        ))}
-        {collections.data?.length === 0 && (
-          <li className="text-sm text-muted-foreground">No collections yet.</li>
-        )}
-      </ul>
+    <Panel title="Categories shown here">
+      <p className="text-sm text-muted-foreground">
+        This section shows your active categories, in the order set on the{" "}
+        <Link to="/admin/categories" className="underline underline-offset-4 hover:text-accent">
+          Categories
+        </Link>{" "}
+        page. Hide a category there to remove it from the homepage.
+      </p>
     </Panel>
   );
 }

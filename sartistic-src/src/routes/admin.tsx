@@ -6,7 +6,6 @@ import {
   BarChart3,
   FolderTree,
   Images,
-  Layers,
   LogOut,
   Menu,
   MessageSquare,
@@ -38,7 +37,6 @@ export const Route = createFileRoute("/admin")({
 const NAV = [
   { to: "/admin", label: "Dashboard", icon: BarChart3 },
   { to: "/admin/products", label: "Products", icon: Package },
-  { to: "/admin/collections", label: "Collections", icon: Layers },
   { to: "/admin/categories", label: "Categories", icon: FolderTree },
   { to: "/admin/orders", label: "Orders", icon: ShoppingBag },
   { to: "/admin/returns", label: "Return Requests", icon: RotateCcw },
@@ -49,6 +47,29 @@ const NAV = [
   { to: "/admin/settings", label: "Settings", icon: Settings },
 ] as const;
 
+const VERIFIED_KEY = "sartistic-admin-verified";
+const VERIFIED_TTL_MS = 30 * 60 * 1000;
+
+function readVerifiedAdmin(userId: string) {
+  try {
+    const raw = sessionStorage.getItem(VERIFIED_KEY);
+    if (!raw) return false;
+    const v = JSON.parse(raw) as { userId?: string; at?: number };
+    return v.userId === userId && typeof v.at === "number" && Date.now() - v.at < VERIFIED_TTL_MS;
+  } catch {
+    return false;
+  }
+}
+
+function rememberVerifiedAdmin(userId: string, isAdmin: boolean) {
+  try {
+    if (isAdmin) sessionStorage.setItem(VERIFIED_KEY, JSON.stringify({ userId, at: Date.now() }));
+    else sessionStorage.removeItem(VERIFIED_KEY);
+  } catch {
+    // Storage unavailable (private mode): fall back to waiting for the check.
+  }
+}
+
 function AdminLayout() {
   const { user, loading, signOut } = useAuth();
   const navigate = useNavigate();
@@ -56,13 +77,23 @@ function AdminLayout() {
   const [menuOpen, setMenuOpen] = useState(false);
 
   // Role is verified on the server on every visit — never taken from client state.
+  // A recent successful check for this same user (this browser tab only) lets
+  // the dashboard render straight away while the server re-checks in the
+  // background; if that re-check says "not admin" the user is sent away. Data
+  // itself is always protected by database policies, so this only saves time.
+  const remembered = user ? readVerifiedAdmin(user.id) : false;
   const access = useQuery({
     queryKey: ["admin", "session", user?.id],
     enabled: Boolean(user),
-    queryFn: () => verifyAdminSession(),
+    queryFn: async () => {
+      const result = await verifyAdminSession();
+      rememberVerifiedAdmin(result.userId, result.isAdmin);
+      return result;
+    },
     staleTime: 5 * 60 * 1000,
     retry: 1,
   });
+  const waitingForCheck = access.isLoading && !remembered;
 
   useEffect(() => {
     if (!loading && !user) {
@@ -80,19 +111,20 @@ function AdminLayout() {
   useEffect(() => setMenuOpen(false), [pathname]);
 
   async function logout() {
+    rememberVerifiedAdmin("", false);
     await signOut();
     toast("Signed out");
     void navigate({ to: "/admin/login", replace: true });
   }
 
-  if (loading || !user || access.isLoading || (access.data && !access.data.isAdmin)) {
+  if (loading || !user || waitingForCheck || (access.data && !access.data.isAdmin)) {
     return (
       <div className="flex min-h-screen items-center justify-center text-sm text-muted-foreground">
         Checking access…
       </div>
     );
   }
-  if (access.isError) {
+  if (access.isError && !remembered) {
     return (
       <div className="mx-auto max-w-md p-16 text-center">
         <h1 className="text-3xl">Couldn't verify access</h1>

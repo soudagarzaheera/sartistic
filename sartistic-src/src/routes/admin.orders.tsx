@@ -20,7 +20,14 @@ import { supabase } from "@/integrations/supabase/client";
 import type { Tables } from "@/integrations/supabase/types";
 import { formatDate, formatPrice, ORDER_STATUSES, PAYMENT_STATUSES, titleCase } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { PageHeader, Panel, StatusPill, selectClass, useConfirm } from "@/components/admin/ui";
+import {
+  AdminImage,
+  PageHeader,
+  Panel,
+  StatusPill,
+  selectClass,
+  useConfirm,
+} from "@/components/admin/ui";
 
 export const Route = createFileRoute("/admin/orders")({
   validateSearch: (s: Record<string, unknown>) => ({
@@ -317,11 +324,7 @@ function OrderDetail({
         <ul className="divide-y divide-border">
           {o.order_items?.map((i) => (
             <li key={i.id} className="flex items-center gap-3 py-2 text-sm">
-              {i.image_url ? (
-                <img src={i.image_url} alt="" className="size-12 object-cover" />
-              ) : (
-                <span className="size-12 bg-secondary" />
-              )}
+              <AdminImage src={i.image_url} className="size-12" />
               <div className="flex-1">
                 <p>
                   {i.product_name}

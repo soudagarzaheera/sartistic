@@ -1,5 +1,5 @@
-import { useCallback, useRef, useState, type ReactNode } from "react";
-import { ImagePlus, Loader2 } from "lucide-react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { ImageOff, ImagePlus, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import {
   AlertDialog,
@@ -81,6 +81,69 @@ export function StatusPill({
     >
       {children}
     </span>
+  );
+}
+
+/**
+ * Image for admin screens. Renders the stored URL exactly as the storefront
+ * does (site paths such as /images/... or public Storage URLs), with a pulse
+ * placeholder while loading and a visible fallback if the file can't be
+ * fetched, so a missing file never looks like an empty box.
+ */
+export function AdminImage({
+  src,
+  alt = "",
+  className,
+}: {
+  src: string | null | undefined;
+  alt?: string;
+  className?: string;
+}) {
+  const [state, setState] = useState<"loading" | "loaded" | "error">(src ? "loading" : "error");
+  const ref = useRef<HTMLImageElement>(null);
+
+  useEffect(() => {
+    if (!src) {
+      setState("error");
+      return;
+    }
+    // Already in the browser cache (e.g. after SSR or a refresh): onLoad may not fire.
+    const img = ref.current;
+    if (img?.complete) setState(img.naturalWidth > 0 ? "loaded" : "error");
+    else setState("loading");
+  }, [src]);
+
+  if (!src || state === "error") {
+    return (
+      <span
+        role="img"
+        aria-label={alt || "Image unavailable"}
+        title={src ? `Couldn't load ${src}` : "No image"}
+        className={cn(
+          "inline-flex shrink-0 items-center justify-center bg-secondary text-muted-foreground",
+          className,
+        )}
+      >
+        <ImageOff className="size-4" aria-hidden />
+      </span>
+    );
+  }
+
+  return (
+    <img
+      ref={ref}
+      src={src}
+      alt={alt}
+      loading="lazy"
+      decoding="async"
+      onLoad={() => setState("loaded")}
+      onError={() => setState("error")}
+      className={cn(
+        "shrink-0 bg-secondary object-cover",
+        state === "loading" && "animate-pulse",
+        className,
+      )}
+    />
   );
 }
 
@@ -219,7 +282,7 @@ export function ImageUploader({
     setTimeout(() => {
       setJobs((prev) => prev.filter((j) => !j.error));
       created.forEach((c) => URL.revokeObjectURL(c.preview));
-    }, 6000);
+    }, 4000);
   }
 
   return (

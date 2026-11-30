@@ -4,7 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { Panel } from "@/components/admin/ui";
+import { AdminImage, Panel } from "@/components/admin/ui";
 import { formatPrice, titleCase } from "@/lib/format";
 import { saveRequestRemarks } from "@/lib/returns.functions";
 import { formatIstDateTime } from "@/lib/returns";
@@ -80,11 +80,7 @@ export function RequestPanel({ r }: { r: RequestBase }) {
     <Panel title="Request">
       {item && (
         <div className="mb-4 flex items-center gap-3 text-sm">
-          {item.image_url ? (
-            <img src={item.image_url} alt="" className="size-12 object-cover" />
-          ) : (
-            <span className="size-12 bg-secondary" />
-          )}
+          <AdminImage src={item.image_url} className="size-12" />
           <div>
             <p>
               {item.product_name}
