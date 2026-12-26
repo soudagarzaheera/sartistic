@@ -445,6 +445,11 @@ function OrderDetail({
             {o.shipping_address}, {o.shipping_city}, {o.shipping_state} {o.shipping_postal_code},{" "}
             {o.shipping_country}
           </p>
+          <p className="mt-3 border-t border-border pt-3 text-xs text-muted-foreground">
+            {o.policies_agreed_at
+              ? `Agreed to policies ${formatDateTime(o.policies_agreed_at)} (version ${o.policies_version ?? "—"})`
+              : "Policy agreement: not recorded"}
+          </p>
         </Panel>
       </div>
 

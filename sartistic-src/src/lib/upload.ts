@@ -129,6 +129,66 @@ export async function uploadImage(
   return supabase.storage.from(bucket).getPublicUrl(path).data.publicUrl;
 }
 
+/** Video types phones record in (iPhone: QuickTime; Android: MP4, some 3GP). */
+const VIDEO_EXTENSIONS: Record<string, string> = {
+  "video/mp4": "mp4",
+  "video/quicktime": "mov",
+  "video/webm": "webm",
+  "video/3gpp": "3gp",
+};
+export const VIDEO_ACCEPT_ATTR = Object.keys(VIDEO_EXTENSIONS).join(",");
+/** Matches the evidence bucket's limit (see the refund video migration). */
+export const MAX_VIDEO_MB = 50;
+
+export function validateVideo(file: File): string | null {
+  if (!VIDEO_EXTENSIONS[file.type]) return `${file.name}: use an MP4, MOV, WebM or 3GP video.`;
+  if (file.size > MAX_VIDEO_MB * 1024 * 1024) {
+    return `This video is over ${MAX_VIDEO_MB} MB. Please choose a smaller version of it.`;
+  }
+  return null;
+}
+
+/**
+ * Uploads a customer's video to their own folder in a private bucket and
+ * returns its path. XHR, so progress can be shown for these larger files.
+ */
+export async function uploadVideo(
+  bucket: string,
+  userId: string,
+  file: File,
+  onProgress: (percent: number) => void,
+  signal: AbortSignal,
+): Promise<string> {
+  const { data } = await supabase.auth.getSession();
+  const token = data.session?.access_token;
+  if (!token) throw new Error("Your session has expired. Please sign in again.");
+
+  const path = `${userId}/${crypto.randomUUID()}.${VIDEO_EXTENSIONS[file.type]}`;
+  const failed = "Couldn't upload your video. Please check your connection and try again.";
+  await new Promise<void>((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open(
+      "POST",
+      `${import.meta.env["VITE_SUPABASE_URL"] as string}/storage/v1/object/${bucket}/${path}`,
+    );
+    xhr.setRequestHeader("Authorization", `Bearer ${token}`);
+    xhr.setRequestHeader("apikey", import.meta.env["VITE_SUPABASE_PUBLISHABLE_KEY"] as string);
+    xhr.setRequestHeader("x-upsert", "false");
+    xhr.setRequestHeader("content-type", file.type);
+    xhr.upload.onprogress = (e) => {
+      if (e.lengthComputable) onProgress(Math.round((e.loaded / e.total) * 100));
+    };
+    xhr.onload = () =>
+      xhr.status >= 200 && xhr.status < 300 ? resolve() : reject(new Error(failed));
+    xhr.onerror = () => reject(new Error(failed));
+    xhr.onabort = () => reject(new DOMException("Upload cancelled", "AbortError"));
+    signal.addEventListener("abort", () => xhr.abort());
+    if (signal.aborted) return xhr.abort();
+    xhr.send(file);
+  });
+  return path;
+}
+
 /** Extracts bucket and object path from a Supabase Storage URL (public or signed). */
 export function storagePathFromUrl(url: string): { bucket: string; path: string } | null {
   const match = url.match(/\/storage\/v1\/object\/(?:public|sign)\/([^/]+)\/([^?]+)/);

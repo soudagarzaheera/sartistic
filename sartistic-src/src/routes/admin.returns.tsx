@@ -70,7 +70,7 @@ function AdminReturns() {
     <div>
       <PageHeader
         title="Return Requests"
-        description="Customers can request a return within 3 days of the Shiprocket delivery date. Nothing is approved automatically — review each request here."
+        description="Customers can request a return within 24 hours of the Shiprocket delivery time. Nothing is approved automatically — review each request here."
       />
 
       <div className="mt-6 flex flex-wrap gap-2 text-xs">

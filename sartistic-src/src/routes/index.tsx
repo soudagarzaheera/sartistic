@@ -3,12 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Fragment, type ReactNode } from "react";
 import { ArrowRight, Sparkles, Star } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import {
-  Accordion,
-  AccordionContent,
-  AccordionItem,
-  AccordionTrigger,
-} from "@/components/ui/accordion";
+import { FaqAccordion } from "@/components/site/PolicyContent";
 import { Reveal, SectionHeading } from "@/components/site/Reveal";
 import { ProductCard, ProductCardSkeleton } from "@/components/site/ProductCard";
 import {
@@ -22,6 +17,7 @@ import {
   type HomepageSection,
 } from "@/lib/catalog";
 import { formatDate } from "@/lib/format";
+import { HOME_FAQS } from "@/lib/policies";
 import { supabase } from "@/integrations/supabase/client";
 
 export const Route = createFileRoute("/")({
@@ -59,25 +55,6 @@ const STEPS = [
     body: "Allow the paste to dry undisturbed for the time noted on your pack.",
   },
   { n: "04", title: "Reveal", body: "Gently remove the dried paste and let the colour develop." },
-];
-
-const FAQS = [
-  {
-    q: "How should I prepare before applying Mehndi?",
-    a: "Start with clean, dry skin free of oils or lotions. Always review the ingredient list and perform an appropriate patch test before use.",
-  },
-  {
-    q: "How long does delivery take?",
-    a: "Orders are dispatched within 2–3 business days. Delivery timelines vary by location and are shown on each product page.",
-  },
-  {
-    q: "What if there's a problem with my order?",
-    a: "If an item arrives damaged, incorrect or with a quality issue, you can request a refund from My Orders within 3 days of delivery. Please attach clear photographs of the product — every request is reviewed by our team before a refund is processed.",
-  },
-  {
-    q: "Do you supply artists and studios?",
-    a: "Yes. Our bundles are made for artists working through busy wedding and festive seasons. Contact us for larger quantities.",
-  },
 ];
 
 /**
@@ -714,14 +691,12 @@ function FaqSection({ c, d }: SectionProps) {
       <Reveal>
         <SectionHeading eyebrow={text(c, "eyebrow", d)} title={text(c, "title", d)} />
       </Reveal>
-      <Accordion type="single" collapsible className="mt-10">
-        {FAQS.map((f) => (
-          <AccordionItem key={f.q} value={f.q}>
-            <AccordionTrigger className="text-left font-display text-xl">{f.q}</AccordionTrigger>
-            <AccordionContent className="text-muted-foreground">{f.a}</AccordionContent>
-          </AccordionItem>
-        ))}
-      </Accordion>
+      <FaqAccordion faqs={HOME_FAQS} className="mt-10" />
+      <div className="mt-10 text-center">
+        <Button asChild variant="outline" className="h-12 rounded-none px-8">
+          <Link to="/faq">View All Questions</Link>
+        </Button>
+      </div>
     </section>
   );
 }

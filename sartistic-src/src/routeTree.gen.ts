@@ -17,7 +17,9 @@ import { Route as AuthRouteImport } from './routes/auth'
 import { Route as CartRouteImport } from './routes/cart'
 import { Route as CheckoutRouteImport } from './routes/checkout'
 import { Route as ContactRouteImport } from './routes/contact'
+import { Route as FaqRouteImport } from './routes/faq'
 import { Route as MehndiArtRouteImport } from './routes/mehndi-art'
+import { Route as PoliciesRouteImport } from './routes/policies'
 import { Route as RefundPolicyRouteImport } from './routes/refund-policy'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as ReturnPolicyRouteImport } from './routes/return-policy'
@@ -25,7 +27,6 @@ import { Route as SearchRouteImport } from './routes/search'
 import { Route as ShopRouteImport } from './routes/shop'
 import { Route as AccountIndexRouteImport } from './routes/account.index'
 import { Route as AccountAddressesRouteImport } from './routes/account.addresses'
-import { Route as AccountOrdersRouteImport } from './routes/account.orders'
 import { Route as AccountReviewsRouteImport } from './routes/account.reviews'
 import { Route as AccountWishlistRouteImport } from './routes/account.wishlist'
 import { Route as AdminIndexRouteImport } from './routes/admin.index'
@@ -46,6 +47,7 @@ import { Route as ApiShipmentUpdatesRouteImport } from './routes/api.shipment-up
 import { Route as CollectionsIndexRouteImport } from './routes/collections.index'
 import { Route as CollectionsSlugRouteImport } from './routes/collections.$slug'
 import { Route as ProductSlugRouteImport } from './routes/product.$slug'
+import { Route as AccountOrdersIndexRouteImport } from './routes/account.orders.index'
 import { Route as AccountOrdersIdRouteImport } from './routes/account.orders.$id'
 import { Route as ApiCronSyncTrackingRouteImport } from './routes/api.cron.sync-tracking'
 import { Route as ApiRazorpayWebhookRouteImport } from './routes/api.razorpay.webhook'
@@ -90,9 +92,19 @@ const ContactRoute = ContactRouteImport.update({
   path: '/contact',
   getParentRoute: () => rootRouteImport,
 } as any)
+const FaqRoute = FaqRouteImport.update({
+  id: '/faq',
+  path: '/faq',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const MehndiArtRoute = MehndiArtRouteImport.update({
   id: '/mehndi-art',
   path: '/mehndi-art',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PoliciesRoute = PoliciesRouteImport.update({
+  id: '/policies',
+  path: '/policies',
   getParentRoute: () => rootRouteImport,
 } as any)
 const RefundPolicyRoute = RefundPolicyRouteImport.update({
@@ -128,11 +140,6 @@ const AccountIndexRoute = AccountIndexRouteImport.update({
 const AccountAddressesRoute = AccountAddressesRouteImport.update({
   id: '/addresses',
   path: '/addresses',
-  getParentRoute: () => AccountRoute,
-} as any)
-const AccountOrdersRoute = AccountOrdersRouteImport.update({
-  id: '/orders',
-  path: '/orders',
   getParentRoute: () => AccountRoute,
 } as any)
 const AccountReviewsRoute = AccountReviewsRouteImport.update({
@@ -235,10 +242,15 @@ const ProductSlugRoute = ProductSlugRouteImport.update({
   path: '/product/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AccountOrdersIndexRoute = AccountOrdersIndexRouteImport.update({
+  id: '/orders/',
+  path: '/orders/',
+  getParentRoute: () => AccountRoute,
+} as any)
 const AccountOrdersIdRoute = AccountOrdersIdRouteImport.update({
-  id: '/$id',
-  path: '/$id',
-  getParentRoute: () => AccountOrdersRoute,
+  id: '/orders/$id',
+  path: '/orders/$id',
+  getParentRoute: () => AccountRoute,
 } as any)
 const ApiCronSyncTrackingRoute = ApiCronSyncTrackingRouteImport.update({
   id: '/api/cron/sync-tracking',
@@ -260,14 +272,15 @@ export interface FileRoutesByFullPath {
   '/cart': typeof CartRoute
   '/checkout': typeof CheckoutRoute
   '/contact': typeof ContactRoute
+  '/faq': typeof FaqRoute
   '/mehndi-art': typeof MehndiArtRoute
+  '/policies': typeof PoliciesRoute
   '/refund-policy': typeof RefundPolicyRoute
   '/reset-password': typeof ResetPasswordRoute
   '/return-policy': typeof ReturnPolicyRoute
   '/search': typeof SearchRoute
   '/shop': typeof ShopRoute
   '/account/addresses': typeof AccountAddressesRoute
-  '/account/orders': typeof AccountOrdersRouteWithChildren
   '/account/reviews': typeof AccountReviewsRoute
   '/account/wishlist': typeof AccountWishlistRoute
   '/admin/categories': typeof AdminCategoriesRoute
@@ -292,6 +305,7 @@ export interface FileRoutesByFullPath {
   '/account/orders/$id': typeof AccountOrdersIdRoute
   '/api/cron/sync-tracking': typeof ApiCronSyncTrackingRoute
   '/api/razorpay/webhook': typeof ApiRazorpayWebhookRoute
+  '/account/orders/': typeof AccountOrdersIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -300,14 +314,15 @@ export interface FileRoutesByTo {
   '/cart': typeof CartRoute
   '/checkout': typeof CheckoutRoute
   '/contact': typeof ContactRoute
+  '/faq': typeof FaqRoute
   '/mehndi-art': typeof MehndiArtRoute
+  '/policies': typeof PoliciesRoute
   '/refund-policy': typeof RefundPolicyRoute
   '/reset-password': typeof ResetPasswordRoute
   '/return-policy': typeof ReturnPolicyRoute
   '/search': typeof SearchRoute
   '/shop': typeof ShopRoute
   '/account/addresses': typeof AccountAddressesRoute
-  '/account/orders': typeof AccountOrdersRouteWithChildren
   '/account/reviews': typeof AccountReviewsRoute
   '/account/wishlist': typeof AccountWishlistRoute
   '/admin/categories': typeof AdminCategoriesRoute
@@ -332,6 +347,7 @@ export interface FileRoutesByTo {
   '/account/orders/$id': typeof AccountOrdersIdRoute
   '/api/cron/sync-tracking': typeof ApiCronSyncTrackingRoute
   '/api/razorpay/webhook': typeof ApiRazorpayWebhookRoute
+  '/account/orders': typeof AccountOrdersIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -343,14 +359,15 @@ export interface FileRoutesById {
   '/cart': typeof CartRoute
   '/checkout': typeof CheckoutRoute
   '/contact': typeof ContactRoute
+  '/faq': typeof FaqRoute
   '/mehndi-art': typeof MehndiArtRoute
+  '/policies': typeof PoliciesRoute
   '/refund-policy': typeof RefundPolicyRoute
   '/reset-password': typeof ResetPasswordRoute
   '/return-policy': typeof ReturnPolicyRoute
   '/search': typeof SearchRoute
   '/shop': typeof ShopRoute
   '/account/addresses': typeof AccountAddressesRoute
-  '/account/orders': typeof AccountOrdersRouteWithChildren
   '/account/reviews': typeof AccountReviewsRoute
   '/account/wishlist': typeof AccountWishlistRoute
   '/admin/categories': typeof AdminCategoriesRoute
@@ -375,6 +392,7 @@ export interface FileRoutesById {
   '/account/orders/$id': typeof AccountOrdersIdRoute
   '/api/cron/sync-tracking': typeof ApiCronSyncTrackingRoute
   '/api/razorpay/webhook': typeof ApiRazorpayWebhookRoute
+  '/account/orders/': typeof AccountOrdersIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -387,14 +405,15 @@ export interface FileRouteTypes {
     | '/cart'
     | '/checkout'
     | '/contact'
+    | '/faq'
     | '/mehndi-art'
+    | '/policies'
     | '/refund-policy'
     | '/reset-password'
     | '/return-policy'
     | '/search'
     | '/shop'
     | '/account/addresses'
-    | '/account/orders'
     | '/account/reviews'
     | '/account/wishlist'
     | '/admin/categories'
@@ -419,6 +438,7 @@ export interface FileRouteTypes {
     | '/account/orders/$id'
     | '/api/cron/sync-tracking'
     | '/api/razorpay/webhook'
+    | '/account/orders/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -427,14 +447,15 @@ export interface FileRouteTypes {
     | '/cart'
     | '/checkout'
     | '/contact'
+    | '/faq'
     | '/mehndi-art'
+    | '/policies'
     | '/refund-policy'
     | '/reset-password'
     | '/return-policy'
     | '/search'
     | '/shop'
     | '/account/addresses'
-    | '/account/orders'
     | '/account/reviews'
     | '/account/wishlist'
     | '/admin/categories'
@@ -459,6 +480,7 @@ export interface FileRouteTypes {
     | '/account/orders/$id'
     | '/api/cron/sync-tracking'
     | '/api/razorpay/webhook'
+    | '/account/orders'
   id:
     | '__root__'
     | '/'
@@ -469,14 +491,15 @@ export interface FileRouteTypes {
     | '/cart'
     | '/checkout'
     | '/contact'
+    | '/faq'
     | '/mehndi-art'
+    | '/policies'
     | '/refund-policy'
     | '/reset-password'
     | '/return-policy'
     | '/search'
     | '/shop'
     | '/account/addresses'
-    | '/account/orders'
     | '/account/reviews'
     | '/account/wishlist'
     | '/admin/categories'
@@ -501,6 +524,7 @@ export interface FileRouteTypes {
     | '/account/orders/$id'
     | '/api/cron/sync-tracking'
     | '/api/razorpay/webhook'
+    | '/account/orders/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -512,7 +536,9 @@ export interface RootRouteChildren {
   CartRoute: typeof CartRoute
   CheckoutRoute: typeof CheckoutRoute
   ContactRoute: typeof ContactRoute
+  FaqRoute: typeof FaqRoute
   MehndiArtRoute: typeof MehndiArtRoute
+  PoliciesRoute: typeof PoliciesRoute
   RefundPolicyRoute: typeof RefundPolicyRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
   ReturnPolicyRoute: typeof ReturnPolicyRoute
@@ -585,11 +611,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ContactRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/faq': {
+      id: '/faq'
+      path: '/faq'
+      fullPath: '/faq'
+      preLoaderRoute: typeof FaqRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/mehndi-art': {
       id: '/mehndi-art'
       path: '/mehndi-art'
       fullPath: '/mehndi-art'
       preLoaderRoute: typeof MehndiArtRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/policies': {
+      id: '/policies'
+      path: '/policies'
+      fullPath: '/policies'
+      preLoaderRoute: typeof PoliciesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/refund-policy': {
@@ -639,13 +679,6 @@ declare module '@tanstack/react-router' {
       path: '/addresses'
       fullPath: '/account/addresses'
       preLoaderRoute: typeof AccountAddressesRouteImport
-      parentRoute: typeof AccountRoute
-    }
-    '/account/orders': {
-      id: '/account/orders'
-      path: '/orders'
-      fullPath: '/account/orders'
-      preLoaderRoute: typeof AccountOrdersRouteImport
       parentRoute: typeof AccountRoute
     }
     '/account/reviews': {
@@ -788,12 +821,19 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ProductSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/account/orders/': {
+      id: '/account/orders/'
+      path: '/orders'
+      fullPath: '/account/orders/'
+      preLoaderRoute: typeof AccountOrdersIndexRouteImport
+      parentRoute: typeof AccountRoute
+    }
     '/account/orders/$id': {
       id: '/account/orders/$id'
-      path: '/$id'
+      path: '/orders/$id'
       fullPath: '/account/orders/$id'
       preLoaderRoute: typeof AccountOrdersIdRouteImport
-      parentRoute: typeof AccountOrdersRoute
+      parentRoute: typeof AccountRoute
     }
     '/api/cron/sync-tracking': {
       id: '/api/cron/sync-tracking'
@@ -812,32 +852,22 @@ declare module '@tanstack/react-router' {
   }
 }
 
-interface AccountOrdersRouteChildren {
-  AccountOrdersIdRoute: typeof AccountOrdersIdRoute
-}
-
-const AccountOrdersRouteChildren: AccountOrdersRouteChildren = {
-  AccountOrdersIdRoute: AccountOrdersIdRoute,
-}
-
-const AccountOrdersRouteWithChildren = AccountOrdersRoute._addFileChildren(
-  AccountOrdersRouteChildren,
-)
-
 interface AccountRouteChildren {
   AccountAddressesRoute: typeof AccountAddressesRoute
-  AccountOrdersRoute: typeof AccountOrdersRouteWithChildren
   AccountReviewsRoute: typeof AccountReviewsRoute
   AccountWishlistRoute: typeof AccountWishlistRoute
   AccountIndexRoute: typeof AccountIndexRoute
+  AccountOrdersIdRoute: typeof AccountOrdersIdRoute
+  AccountOrdersIndexRoute: typeof AccountOrdersIndexRoute
 }
 
 const AccountRouteChildren: AccountRouteChildren = {
   AccountAddressesRoute: AccountAddressesRoute,
-  AccountOrdersRoute: AccountOrdersRouteWithChildren,
   AccountReviewsRoute: AccountReviewsRoute,
   AccountWishlistRoute: AccountWishlistRoute,
   AccountIndexRoute: AccountIndexRoute,
+  AccountOrdersIdRoute: AccountOrdersIdRoute,
+  AccountOrdersIndexRoute: AccountOrdersIndexRoute,
 }
 
 const AccountRouteWithChildren =
@@ -886,7 +916,9 @@ const rootRouteChildren: RootRouteChildren = {
   CartRoute: CartRoute,
   CheckoutRoute: CheckoutRoute,
   ContactRoute: ContactRoute,
+  FaqRoute: FaqRoute,
   MehndiArtRoute: MehndiArtRoute,
+  PoliciesRoute: PoliciesRoute,
   RefundPolicyRoute: RefundPolicyRoute,
   ResetPasswordRoute: ResetPasswordRoute,
   ReturnPolicyRoute: ReturnPolicyRoute,

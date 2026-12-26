@@ -3,6 +3,7 @@ import { z } from "zod";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { Database } from "@/integrations/supabase/types";
+import { POLICIES_OUTDATED_MESSAGE, POLICY_VERSION } from "@/lib/policies";
 
 const lineSchema = z.object({
   productId: z.string().uuid(),
@@ -25,6 +26,8 @@ const createOrderSchema = z.object({
   items: z.array(lineSchema).min(1).max(30),
   shipping: shippingSchema,
   couponCode: z.string().trim().max(40).nullable().optional(),
+  /** Version of the policies the customer ticked; see policyAgreementColumns. */
+  policiesVersion: z.string().max(40).optional(),
 });
 
 const SHIPPING_FEE = 40
@@ -167,6 +170,18 @@ function shippingColumns(shipping: CreateOrderInput["shipping"]) {
 }
 
 /**
+ * The policy agreement saved with the order. Throws unless the customer agreed
+ * to the current wording, so no order is ever created without it.
+ */
+function policyAgreementColumns(data: CreateOrderInput) {
+  if (data.policiesVersion !== POLICY_VERSION) throw new Error(POLICIES_OUTDATED_MESSAGE);
+  return {
+    policies_agreed_at: new Date().toISOString(),
+    policies_version: POLICY_VERSION,
+  };
+}
+
+/**
  * Creates a prepaid (Razorpay) order server-side. Prices, discounts and
  * totals are always recomputed from the database.
  */
@@ -175,6 +190,7 @@ export const createCheckoutOrder = createServerFn({ method: "POST" })
   .inputValidator((data: unknown) => createOrderSchema.parse(data))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
+    const policyAgreement = policyAgreementColumns(data);
 
     const { orderItems, subtotal, discount, shippingFee, total, appliedCoupon } =
       await priceOrder(supabase, data);
@@ -192,6 +208,7 @@ export const createCheckoutOrder = createServerFn({ method: "POST" })
         payment_status: "pending",
         coupon_code: appliedCoupon,
         ...shippingColumns(data.shipping),
+        ...policyAgreement,
       })
       .select("id, order_number, total")
       .single();
@@ -403,6 +420,8 @@ export const createCodOrder = createServerFn({ method: "POST" })
     const already = await existingOrder();
     if (already) return already;
 
+    const policyAgreement = policyAgreementColumns(data);
+
     const { orderItems, subtotal, discount, shippingFee, total, appliedCoupon } =
       await priceOrder(supabase, data);
 
@@ -423,6 +442,7 @@ export const createCodOrder = createServerFn({ method: "POST" })
         payment_status: "pending",
         coupon_code: appliedCoupon,
         ...shippingColumns(data.shipping),
+        ...policyAgreement,
       })
       .select("id, order_number, total")
       .single();

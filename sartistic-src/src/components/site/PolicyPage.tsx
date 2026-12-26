@@ -8,20 +8,20 @@ export function PolicyPage({
   intro,
   updated,
   sections,
-  related,
 }: {
   eyebrow: string;
   title: string;
   intro: ReactNode;
   updated: string;
   sections: { id: string; title: string; body: ReactNode }[];
-  related?: { to: "/return-policy" | "/refund-policy"; label: string };
 }) {
   return (
     <div className="mx-auto max-w-[1400px] px-5 py-16 md:py-20 lg:px-10">
       <header className="max-w-3xl">
         <p className="eyebrow">{eyebrow}</p>
-        <h1 className="mt-4 text-[clamp(2.25rem,5vw,3.75rem)] leading-[1.05]">{title}</h1>
+        <h1 className="mt-4 text-brand text-[clamp(2.25rem,5vw,3.75rem)] leading-[1.05]">
+          {title}
+        </h1>
         <div className="mt-6 text-base leading-relaxed text-muted-foreground md:text-lg">
           {intro}
         </div>
@@ -46,7 +46,7 @@ export function PolicyPage({
         <div className="max-w-3xl space-y-12">
           {sections.map((s) => (
             <section key={s.id} id={s.id} className="scroll-mt-28">
-              <h2 className="text-2xl md:text-3xl">{s.title}</h2>
+              <h2 className="text-2xl text-brand md:text-3xl">{s.title}</h2>
               <div className="policy-body mt-4 space-y-4 text-[0.95rem] leading-relaxed text-muted-foreground [&_li]:pl-1 [&_ol]:list-decimal [&_ol]:space-y-2 [&_ol]:pl-5 [&_strong]:font-medium [&_strong]:text-foreground [&_ul]:list-disc [&_ul]:space-y-2 [&_ul]:pl-5">
                 {s.body}
               </div>
@@ -54,15 +54,6 @@ export function PolicyPage({
           ))}
 
           <div className="border-t border-border pt-8 text-sm text-muted-foreground">
-            {related && (
-              <>
-                See also our{" "}
-                <Link to={related.to} className="underline underline-offset-4 hover:text-accent">
-                  {related.label}
-                </Link>
-                .{" "}
-              </>
-            )}
             Questions?{" "}
             <Link to="/contact" className="underline underline-offset-4 hover:text-accent">
               Contact us

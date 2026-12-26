@@ -12,8 +12,27 @@ const NAV = [
   { label: "Collections", to: "/collections" },
   { label: "About", to: "/about" },
   { label: "Mehndi Art", to: "/mehndi-art" },
+  { label: "Policies", to: "/policies" },
   { label: "Contact", to: "/contact" },
 ] as const;
+
+/** Homepage only; folds away once the visitor scrolls. */
+function AnnouncementBar({ visible }: { visible: boolean }) {
+  return (
+    <div
+      className={cn(
+        "grid bg-brand text-primary-foreground transition-[grid-template-rows] duration-500 motion-reduce:transition-none",
+        visible ? "grid-rows-[1fr]" : "grid-rows-[0fr]",
+      )}
+    >
+      <div className="overflow-hidden">
+        <p className="px-5 py-2 text-center text-xs leading-relaxed tracking-[0.06em] text-balance">
+          Freshly Made. Just for You. Made to order&nbsp;| Dispatched every Monday &amp; Thursday.
+        </p>
+      </div>
+    </div>
+  );
+}
 
 export function Header() {
   const [scrolled, setScrolled] = useState(false);
@@ -81,6 +100,7 @@ export function Header() {
           : "bg-transparent border-b border-transparent",
       )}
     >
+        {pathname === "/" && <AnnouncementBar visible={!scrolled} />}
         <div
           className={cn(
             "mx-auto flex max-w-[1400px] items-center justify-between gap-6 px-5 transition-all duration-500 lg:px-10",
@@ -98,12 +118,12 @@ export function Header() {
           Sartistic
         </Link>
 
-        <nav className="hidden items-center gap-8 lg:flex">
+        <nav className="hidden items-center gap-3 lg:flex xl:gap-8">
           {NAV.map((item) => (
             <Link
               key={item.to}
               to={item.to}
-              className="relative text-[0.78rem] tracking-[0.16em] uppercase transition-colors hover:text-accent"
+              className="relative whitespace-nowrap text-[0.78rem] tracking-[0.16em] uppercase transition-colors hover:text-accent"
               activeProps={{ className: "text-accent" }}
               activeOptions={{ exact: item.to === "/" }}
             >
@@ -148,7 +168,7 @@ export function Header() {
               </span>
             )}
           </button>
-          <Button asChild size="sm" className="ml-2 hidden rounded-none px-5 lg:inline-flex">
+          <Button asChild size="sm" className="ml-2 hidden rounded-none px-5 xl:inline-flex">
             <Link to="/shop">Shop Now</Link>
           </Button>
           <button

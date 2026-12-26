@@ -21,6 +21,7 @@ import {
 } from "@/lib/catalog";
 import { useCart } from "@/hooks/useCart";
 import { useWishlist } from "@/hooks/useWishlist";
+import { PolicySummary } from "@/components/site/PolicyContent";
 import { ProductCard } from "@/components/site/ProductCard";
 
 export const Route = createFileRoute("/product/$slug")({
@@ -304,6 +305,8 @@ function ProductPage() {
               <Heart className={cn("size-4", wishlist.has(product.id) && "fill-accent text-accent")} />
             </Button>
           </div>
+
+          <PolicySummary />
 
           <div className="mt-8 grid gap-3 border-y border-border py-6 text-sm text-muted-foreground">
             <p className="flex items-center gap-3">

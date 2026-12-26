@@ -6,7 +6,7 @@ import { formatDate, formatPrice, titleCase } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { PHASE_LABELS, shipmentPhase } from "@/lib/tracking";
 
-export const Route = createFileRoute("/account/orders")({
+export const Route = createFileRoute("/account/orders/")({
   component: Orders,
 });
 

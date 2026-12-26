@@ -16,6 +16,8 @@ export type RequestBase = {
   reason: string;
   details: string | null;
   images: string[];
+  /** Refunds only: the unboxing video, or null if the request has none. */
+  video?: string | null;
   status: string;
   delivered_at: string;
   window_ends_at: string;
@@ -102,6 +104,31 @@ export function RequestPanel({ r }: { r: RequestBase }) {
         <p className="mt-3 border-l-2 border-border pl-3 text-sm whitespace-pre-wrap">
           {r.details}
         </p>
+      )}
+      {r.video !== undefined && (
+        <>
+          <p className="eyebrow mt-5 mb-2">Unboxing video</p>
+          {r.video ? (
+            <>
+              <video
+                src={r.video}
+                controls
+                preload="metadata"
+                className="max-h-80 w-full bg-secondary"
+              />
+              <a
+                href={r.video}
+                target="_blank"
+                rel="noreferrer"
+                className="mt-1 inline-block text-xs underline underline-offset-4"
+              >
+                Open video in a new tab
+              </a>
+            </>
+          ) : (
+            <p className="text-sm text-muted-foreground">No video attached.</p>
+          )}
+        </>
       )}
       <p className="eyebrow mt-5 mb-2">Photos</p>
       {r.images.length ? (

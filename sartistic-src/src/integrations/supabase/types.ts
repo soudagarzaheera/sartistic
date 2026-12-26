@@ -422,6 +422,8 @@ export type Database = {
           payment_collected_by: string | null
           payment_method: string
           payment_status: string
+          policies_agreed_at: string | null
+          policies_version: string | null
           razorpay_order_id: string | null
           razorpay_payment_id: string | null
           shipment_created_at: string | null
@@ -470,6 +472,8 @@ export type Database = {
           payment_collected_by?: string | null
           payment_method?: string
           payment_status?: string
+          policies_agreed_at?: string | null
+          policies_version?: string | null
           razorpay_order_id?: string | null
           razorpay_payment_id?: string | null
           shipment_created_at?: string | null
@@ -518,6 +522,8 @@ export type Database = {
           payment_collected_by?: string | null
           payment_method?: string
           payment_status?: string
+          policies_agreed_at?: string | null
+          policies_version?: string | null
           razorpay_order_id?: string | null
           razorpay_payment_id?: string | null
           shipment_created_at?: string | null
@@ -1131,6 +1137,7 @@ export type Database = {
           status: string
           updated_at: string
           user_id: string
+          video_path: string | null
           window_ends_at: string
         }
         Insert: {
@@ -1161,6 +1168,7 @@ export type Database = {
           status?: string
           updated_at?: string
           user_id: string
+          video_path?: string | null
           window_ends_at: string
         }
         Update: {
@@ -1191,6 +1199,7 @@ export type Database = {
           status?: string
           updated_at?: string
           user_id?: string
+          video_path?: string | null
           window_ends_at?: string
         }
         Relationships: [

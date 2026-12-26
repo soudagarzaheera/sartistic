@@ -4,19 +4,16 @@
  * server's own clock, so a customer can't extend the deadline by changing
  * their device time or editing a request.
  *
- * The window: requests are accepted from the moment Shiprocket reports the
- * shipment delivered until 11:59:59 PM IST on the 3rd calendar day after the
- * delivery date. E.g. delivered 16 Nov at 2 PM IST → requests close at the
- * end of 19 Nov (IST). Calendar days are always counted in IST (Asia/Kolkata,
- * UTC+5:30, no daylight saving), whatever the viewer's time zone.
+ * The window: requests are accepted for exactly 24 hours from the moment
+ * Shiprocket reports the shipment delivered. E.g. delivered 16 Nov at 2 PM →
+ * requests close on 17 Nov at 2 PM. Times are shown to customers in IST.
  */
 
-export const REQUEST_WINDOW_DAYS = 3;
+export const REQUEST_WINDOW_HOURS = 24;
 export const IST_TIME_ZONE = "Asia/Kolkata";
-const IST_OFFSET_MS = (5 * 60 + 30) * 60 * 1000;
 
 export const WINDOW_EXPIRED_MESSAGE =
-  "Sorry, the 3-day return and refund request window has expired.";
+  "Sorry, the 24-hour return and refund request window has expired.";
 
 export type WindowOrder = {
   status: string;
@@ -33,15 +30,9 @@ export type RequestWindow =
   /** Cancelled / refunded orders. */
   | { state: "closed" };
 
-/** The instant the window closes (exclusive): start of day delivery+N+1, IST. */
+/** The instant the window closes (exclusive). */
 export function windowEndsAt(deliveredAt: Date): Date {
-  const ist = new Date(deliveredAt.getTime() + IST_OFFSET_MS);
-  const istMidnightAfterLastDay = Date.UTC(
-    ist.getUTCFullYear(),
-    ist.getUTCMonth(),
-    ist.getUTCDate() + REQUEST_WINDOW_DAYS + 1,
-  );
-  return new Date(istMidnightAfterLastDay - IST_OFFSET_MS);
+  return new Date(deliveredAt.getTime() + REQUEST_WINDOW_HOURS * 60 * 60 * 1000);
 }
 
 /** Single eligibility calculation used for both returns and refunds. */

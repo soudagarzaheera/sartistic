@@ -14,6 +14,7 @@ import {
   createCodOrder,
   verifyCheckoutPayment,
 } from "@/lib/checkout.functions";
+import { POLICY_VERSION } from "@/lib/policies";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/checkout")({
@@ -86,6 +87,7 @@ function Checkout() {
   const [coupon, setCoupon] = useState("");
   const [busy, setBusy] = useState(false);
   const [method, setMethod] = useState<PaymentMethod>("razorpay");
+  const [policiesAgreed, setPoliciesAgreed] = useState(false);
 
   // One key per checkout attempt: resending the same COD request (double
   // click, retry after a timeout) returns the same order instead of a new one.
@@ -117,6 +119,13 @@ function Checkout() {
       return;
     }
 
+    // The checkbox is `required`, so the browser normally stops here first; the
+    // server also refuses any order without the agreement.
+    if (!policiesAgreed) {
+      toast.error("Please read and agree to our policies to continue");
+      return;
+    }
+
     if (busy) return;
     setBusy(true);
     try {
@@ -141,6 +150,7 @@ function Checkout() {
           country: "India",
         },
         couponCode: coupon.trim() ? coupon.trim() : null,
+        policiesVersion: POLICY_VERSION,
       };
 
       if (method === "cod") {
@@ -328,6 +338,28 @@ function Checkout() {
             </div>
           </fieldset>
 
+          <label className="mt-6 flex cursor-pointer gap-3 border-t border-border pt-5 text-sm leading-relaxed">
+            <input
+              type="checkbox"
+              name="policies_agreed"
+              required
+              checked={policiesAgreed}
+              onChange={(e) => setPoliciesAgreed(e.target.checked)}
+              className="mt-1 size-4 shrink-0 accent-brand"
+            />
+            <span>
+              I have read and agree to the{" "}
+              <Link
+                to="/policies"
+                target="_blank"
+                className="text-brand underline underline-offset-4 hover:text-accent"
+              >
+                Shipping, Returns &amp; Policies
+              </Link>
+              , including the return, refund, replacement and cancellation policies.
+            </span>
+          </label>
+
           <Button type="submit" disabled={busy} className="mt-6 h-12 w-full rounded-none">
             {method === "cod"
               ? busy
@@ -343,14 +375,6 @@ function Checkout() {
               at the time of delivery.
             </p>
           )}
-          <p className="mt-3 text-xs text-muted-foreground">
-            Refunds can be requested within 3 days of delivery, with photographs of the product. See
-            our{" "}
-            <Link to="/refund-policy" target="_blank" className="underline underline-offset-4">
-              Refund Policy
-            </Link>
-            .
-          </p>
         </aside>
       </form>
     </div>

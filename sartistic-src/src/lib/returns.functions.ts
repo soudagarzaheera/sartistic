@@ -39,6 +39,8 @@ async function getSupabaseAdmin() {
 
 const IMAGE_PATH_RE = /^[0-9a-f-]{36}\/[0-9a-f-]{36}\.(jpe?g|png|webp|avif|gif)$/i;
 
+const VIDEO_PATH_RE = /^[0-9a-f-]{36}\/[0-9a-f-]{36}\.(mp4|mov|webm|3gp)$/i;
+
 const requestSchema = z.object({
   orderId: z.string().uuid(),
   orderItemId: z.string().uuid(),
@@ -54,6 +56,23 @@ function checkImagePaths(paths: string[], userId: string) {
     }
   }
   return [...new Set(paths)];
+}
+
+/** Refunds need an unboxing video: the customer's own, and actually uploaded. */
+async function checkVideo(path: string | undefined, userId: string) {
+  if (!path) throw new Error("Please attach your unboxing video.");
+  const missing = "Your unboxing video couldn't be attached. Please upload it again.";
+  if (!VIDEO_PATH_RE.test(path) || !path.startsWith(`${userId}/`)) throw new Error(missing);
+  const admin = await getSupabaseAdmin();
+  const { data: found } = await admin.storage
+    .from(EVIDENCE_BUCKET)
+    .exists(path)
+    .catch((error: unknown) => {
+      console.error(`[refunds] video check failed: ${String(error)}`);
+      throw new Error("We couldn't check your unboxing video. Please try again.");
+    });
+  if (!found) throw new Error(missing);
+  return path;
 }
 
 async function loadOwnOrderItem(userId: string, orderId: string, orderItemId: string) {
@@ -126,7 +145,9 @@ export const createReturnRequest = createServerFn({ method: "POST" })
 export const createRefundRequest = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((data: unknown) =>
-    requestSchema.extend({ reason: z.enum(REFUND_REASONS) }).parse(data),
+    requestSchema
+      .extend({ reason: z.enum(REFUND_REASONS), videoPath: z.string().max(200).optional() })
+      .parse(data),
   )
   .handler(async ({ data, context }) => {
     const { admin, order, item } = await loadOwnOrderItem(
@@ -141,6 +162,11 @@ export const createRefundRequest = createServerFn({ method: "POST" })
     if (data.reason === "Other" && !data.details) {
       throw new Error("Please tell us briefly why you're requesting a refund.");
     }
+    const imagePaths = checkImagePaths(data.imagePaths, context.userId);
+    if (imagePaths.length === 0) {
+      throw new Error("Please attach at least one photograph of the product.");
+    }
+    const videoPath = await checkVideo(data.videoPath, context.userId);
 
     // Link to this item's return, if there is one that wasn't rejected.
     const { data: ret } = await admin
@@ -159,7 +185,8 @@ export const createRefundRequest = createServerFn({ method: "POST" })
         quantity: data.quantity,
         reason: data.reason,
         details: data.details || null,
-        image_paths: checkImagePaths(data.imagePaths, context.userId),
+        image_paths: imagePaths,
+        video_path: videoPath,
         payment_method: order.payment_method,
         razorpay_payment_id: order.payment_method === "razorpay" ? order.razorpay_payment_id : null,
         requested_amount: itemRefundAmount(item, order, data.quantity),
@@ -226,10 +253,15 @@ export const listRefundRequests = createServerFn({ method: "POST" })
       console.error(`[refunds] list failed: ${error.message}`);
       throw new Error("Couldn't load refund requests.");
     }
-    const urls = await signEvidence((data ?? []).flatMap((r) => r.image_paths));
+    const urls = await signEvidence(
+      (data ?? []).flatMap((r) =>
+        r.video_path ? [...r.image_paths, r.video_path] : r.image_paths,
+      ),
+    );
     return (data ?? []).map((r) => ({
       ...r,
       images: r.image_paths.map((p) => urls.get(p)).filter((u): u is string => Boolean(u)),
+      video: (r.video_path && urls.get(r.video_path)) || null,
     }));
   });
 

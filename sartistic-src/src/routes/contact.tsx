@@ -6,6 +6,13 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
+import {
+  CONTACT_EMAIL,
+  CONTACT_EMAIL_LINK,
+  WHATSAPP_LINK,
+  WHATSAPP_NUMBER,
+  whatsappMessageLink,
+} from "@/lib/contact";
 import { supabase } from "@/integrations/supabase/client";
 
 export const Route = createFileRoute("/contact")({
@@ -39,7 +46,8 @@ const schema = z.object({
 
 function Contact() {
   const [busy, setBusy] = useState(false);
-  const [sent, setSent] = useState(false);
+  /** The WhatsApp link for the message just submitted. */
+  const [sentLink, setSentLink] = useState<string | null>(null);
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -49,21 +57,30 @@ function Contact() {
       toast.error(parsed.error.issues[0]?.message ?? "Please check the form");
       return;
     }
+    const { name, email, phone, subject, message } = parsed.data;
+    const link = whatsappMessageLink([
+      "New message from the SARTISTIC website",
+      `Name: ${name}`,
+      `Email: ${email}`,
+      phone && `Phone: ${phone}`,
+      subject && `Subject: ${subject}`,
+      `Message: ${message}`,
+    ]);
+
     setBusy(true);
-    const { error } = await supabase.from("contact_messages").insert({
-      name: parsed.data.name,
-      email: parsed.data.email,
-      phone: parsed.data.phone || null,
-      subject: parsed.data.subject || null,
-      message: parsed.data.message,
-    });
+    // A copy is kept in the database, since we can't tell whether the customer
+    // goes on to press Send in WhatsApp. `.then` starts it straight away.
+    const saving = supabase
+      .from("contact_messages")
+      .insert({ name, email, phone: phone || null, subject: subject || null, message })
+      .then(({ error }) => {
+        if (error) console.error("[contact] couldn't save a copy:", error.message);
+      });
+    // Must open during the click itself, or browsers block it as a pop-up.
+    window.open(link, "_blank", "noopener,noreferrer");
+    await saving;
     setBusy(false);
-    if (error) {
-      toast.error("We couldn't send your message. Please try again.");
-      return;
-    }
-    setSent(true);
-    toast.success("Message sent. We'll be in touch soon.");
+    setSentLink(link);
   }
 
   return (
@@ -79,7 +96,24 @@ function Contact() {
           <dl className="mt-10 space-y-6 text-sm">
             <div>
               <dt className="eyebrow">Email</dt>
-              <dd className="mt-1">hello@sartistic.example</dd>
+              <dd className="mt-1">
+                <a href={CONTACT_EMAIL_LINK} className="hover:text-accent hover:underline">
+                  {CONTACT_EMAIL}
+                </a>
+              </dd>
+            </div>
+            <div>
+              <dt className="eyebrow">WhatsApp</dt>
+              <dd className="mt-1">
+                <a
+                  href={WHATSAPP_LINK}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="hover:text-accent hover:underline"
+                >
+                  {WHATSAPP_NUMBER}
+                </a>
+              </dd>
             </div>
             <div>
               <dt className="eyebrow">Response time</dt>
@@ -88,15 +122,23 @@ function Contact() {
           </dl>
         </div>
 
-        {sent ? (
+        {sentLink ? (
           <div className="flex flex-col items-start justify-center border border-border p-12">
-            <p className="font-display text-3xl">Thank you</p>
+            <p className="font-display text-3xl">One last step: press Send in WhatsApp</p>
             <p className="mt-3 text-muted-foreground">
-              Your message has reached the studio. We'll reply to the email you provided.
+              Your message is ready in a WhatsApp chat with us. If WhatsApp didn't open, use the
+              button below.
             </p>
-            <Button className="mt-8 rounded-none" onClick={() => setSent(false)}>
-              Send another message
-            </Button>
+            <div className="mt-8 flex flex-wrap gap-3">
+              <Button asChild className="rounded-none">
+                <a href={sentLink} target="_blank" rel="noreferrer">
+                  Open WhatsApp
+                </a>
+              </Button>
+              <Button variant="outline" className="rounded-none" onClick={() => setSentLink(null)}>
+                Write another message
+              </Button>
+            </div>
           </div>
         ) : (
           <form onSubmit={submit} className="space-y-5 border border-border p-8 lg:p-10">
@@ -111,8 +153,11 @@ function Contact() {
               <Textarea id="message" name="message" rows={6} required className="rounded-none" />
             </div>
             <Button type="submit" disabled={busy} className="h-12 w-full rounded-none">
-              {busy ? "Sending…" : "Send Message"}
+              {busy ? "Opening WhatsApp…" : "Send on WhatsApp"}
             </Button>
+            <p className="text-xs text-muted-foreground">
+              This opens WhatsApp with your details filled in, ready for you to send.
+            </p>
           </form>
         )}
       </div>

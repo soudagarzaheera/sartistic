@@ -34,7 +34,7 @@ export function Footer() {
 
   return (
     <footer className="mt-24 bg-primary text-primary-foreground">
-      <div className="mx-auto grid max-w-[1400px] gap-12 px-5 py-20 lg:grid-cols-[1.4fr_1fr_1fr_1.2fr] lg:px-10">
+      <div className="mx-auto grid max-w-[1400px] gap-12 px-5 py-20 sm:grid-cols-2 lg:grid-cols-[1.4fr_0.8fr_0.8fr_1.1fr_1.2fr] lg:px-10">
         <div>
           <p className="font-display text-2xl tracking-[0.34em] uppercase">Sartistic</p>
           <p className="mt-5 max-w-xs text-sm leading-relaxed opacity-75">
@@ -77,6 +77,16 @@ export function Footer() {
             { label: "My Account", to: "/account" },
           ]}
         />
+        <FooterColumn
+          title="Policies"
+          links={[
+            { label: "Shipping, Returns & Policies", to: "/policies" },
+            { label: "Dispatch Schedule", to: "/policies", hash: "dispatch" },
+            { label: "Returns & Refunds", to: "/policies", hash: "returns" },
+            { label: "Order Cancellation", to: "/policies", hash: "cancellation" },
+            { label: "FAQ", to: "/faq" },
+          ]}
+        />
 
         <div>
           <p className="text-[0.68rem] tracking-[0.28em] uppercase opacity-70">Newsletter</p>
@@ -107,11 +117,6 @@ export function Footer() {
       <div className="border-t border-current/15">
         <div className="mx-auto flex max-w-[1400px] flex-col gap-2 px-5 py-6 text-xs opacity-60 sm:flex-row sm:items-center sm:justify-between lg:px-10">
           <p>© {new Date().getFullYear()} SARTISTIC. All rights reserved.</p>
-          <nav aria-label="Policies" className="flex gap-5">
-            <Link to="/refund-policy" className="hover:opacity-100 hover:underline">
-              Refund Policy
-            </Link>
-          </nav>
           <p>Please follow the instructions supplied with your product before use.</p>
         </div>
       </div>
@@ -124,15 +129,19 @@ function FooterColumn({
   links,
 }: {
   title: string;
-  links: { label: string; to: string }[];
+  links: { label: string; to: string; hash?: string }[];
 }) {
   return (
     <div>
       <p className="text-[0.68rem] tracking-[0.28em] uppercase opacity-70">{title}</p>
       <ul className="mt-4 space-y-3 text-sm">
         {links.map((l) => (
-          <li key={l.to}>
-            <Link to={l.to} className="opacity-80 transition-opacity hover:opacity-100">
+          <li key={l.label}>
+            <Link
+              to={l.to}
+              {...(l.hash ? { hash: l.hash } : {})}
+              className="opacity-80 transition-opacity hover:opacity-100"
+            >
               {l.label}
             </Link>
           </li>
