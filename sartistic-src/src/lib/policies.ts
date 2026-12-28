@@ -48,7 +48,7 @@ export const POLICY_SECTIONS: PolicySection[] = [
     id: "storage",
     title: "Storage & Freshness",
     paragraphs: [
-      "For best results, move your cones straight to the freezer upon delivery to keep them fresh for 3–6 months.",
+      "For best results, move your cones straight to the freezer upon delivery to keep them fresh for 35-40 days. ",
     ],
   },
   {
